@@ -1,0 +1,3 @@
+scout,tp,fn,fp,victim_recall,victim_precision,mean_kb_per_frame,frames_over_budget,scout_cpu_ms
+yolov8s,581,157,150,0.7873,0.7948,52.8,0,401.1
+yolov8n,578,160,150,0.7832,0.794,52.8,0,141.3
