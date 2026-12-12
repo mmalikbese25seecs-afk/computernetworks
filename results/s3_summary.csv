@@ -1,0 +1,5 @@
+method,n_traces,victim_recall,victim_recall_ci95,victim_precision,victim_precision_ci95,mean_kb_per_frame,mean_kb_per_frame_ci95,frames_over_budget,frames_over_budget_ci95
+ABR,10,0.719,0.015,0.774,0.009,68.4,12.221,5.3,2.82
+ABR+scale,10,0.721,0.013,0.775,0.009,67.82,12.362,0.0,0.0
+ROI-v1,10,0.78,0.004,0.775,0.009,65.4,6.77,35.3,9.88
+ROI-v2,10,0.787,0.002,0.795,0.007,57.47,6.158,0.0,0.0
