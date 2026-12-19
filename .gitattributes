@@ -1,0 +1,8 @@
+*.onnx binary
+*.pt binary
+*.webp binary
+*.mp4 binary
+*.woff2 binary
+*.ttf binary
+*.jpg binary
+*.png binary

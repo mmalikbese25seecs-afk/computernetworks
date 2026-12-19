@@ -1,6 +1,5 @@
 """
-experiments.py - every Stage 3 experiment. Each one appends to a CSV row by row,
-so after a Colab disconnect you just run it again and finished rows are skipped.
+experiments.py - Stage 3 experiments. Finished rows are skipped on a rerun.
 """
 import os, time
 import cv2
@@ -61,7 +60,7 @@ def evaluate(ctx, encoder, budgets):
 
 def exp_ceiling(ctx):
     path = f'{ctx.out}/clean_recall_streaming_set.csv'
-    return resume(path, ['set'], [(('streaming150',),
+    return resume(path, ['set'], [((f'streaming{len(ctx.items)}',),
                   lambda: metrics.evaluate_clean(ctx.model, ctx.items, ctx.victims))])
 
 
@@ -175,7 +174,7 @@ def summary_table(ctx):
 
 def figures(ctx):
     def save(name):
-        plt.tight_layout(); plt.savefig(f'{ctx.out}/{name}', dpi=200); plt.show()
+        plt.tight_layout(); plt.savefig(f'{ctx.out}/{name}', dpi=200); plt.close()
 
     t = pd.read_csv(f'{ctx.out}/s3_summary.csv')
     fig, ax = plt.subplots(1, 2, figsize=(10, 4))

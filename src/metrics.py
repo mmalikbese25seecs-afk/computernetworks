@@ -116,7 +116,7 @@ def frames_with_victims(items, victim_ids, n):
 
 
 def evaluate_clean(model, items, victim_ids, conf=0.25, imgsz=960):
-    """Victim recall on ORIGINAL (uncompressed) frames = the upper bound for every streaming method."""
+    """Reference recall on the original images before we compress them again."""
     tp = fn = fp = 0
     for ip, lp in items:
         img = cv2.imread(ip)

@@ -72,11 +72,14 @@ def _records_from_coco(json_path, by_name):
         candidates = by_name.get(os.path.basename(fname), [])
         if not candidates:
             continue
-        path = candidates[0]
-        for c in candidates:                       # prefer the path that ends with the json's file_name
-            if c.replace('\\', '/').endswith(fname):
-                path = c
-                break
+        # Some datasets start numbering from 1 again in the validation folder.
+        paths = [c for c in candidates if c.replace('\\', '/').endswith('/' + fname)] or candidates
+        if len(paths) > 1:
+            split = os.path.splitext(os.path.basename(json_path))[0].lower().split('_')[-1]
+            paths = [c for c in paths if split in c.replace('\\', '/').lower().split('/')[:-1]]
+        if len(paths) != 1:
+            raise ValueError(f'Cannot tell which image belongs to {json_path}: {fname}')
+        path = paths[0]
         W, H = im.get('width'), im.get('height')
         if not W or not H:
             H, W = cv2.imread(path).shape[:2]
@@ -153,7 +156,8 @@ def build_yolo_dataset(root, out_dir, max_train=2000, max_val=400, max_side=1280
         for jp in jsons:
             recs, nm = _records_from_coco(jp, by_name)
             names = names or nm
-            low = os.path.basename(jp).lower() + '/' + os.path.dirname(jp).lower()
+            # A parent folder called 'test' or 'validation' is not a split.
+            low = os.path.relpath(jp, root).replace('\\', '/').lower()
             print(f'  {jp}: {len(recs)} labelled images')
             if 'test' in low:
                 continue
@@ -167,7 +171,7 @@ def build_yolo_dataset(root, out_dir, max_train=2000, max_val=400, max_side=1280
         print('No COCO json found -> trying YOLO .txt labels')
         recs, names = _records_from_yolo_txt(root, all_imgs)
         for r in recs:
-            low = r[0].lower()
+            low = '/' + os.path.relpath(r[0], root).replace('\\', '/').lower()
             if '/val' in low:
                 splits['val'].append(r)
             elif '/train' in low:
@@ -186,12 +190,18 @@ def build_yolo_dataset(root, out_dir, max_train=2000, max_val=400, max_side=1280
             splits['val'], splits['train'] = splits['train'][:cut], splits['train'][cut:]
     splits['train'] += pool
     if not splits['train'] or not splits['val']:
-        raise RuntimeError('Could not find labelled images. Run show_tree(DATA_ROOT) and send the output to Claude.')
+        raise RuntimeError('No labelled train/val split. Check the raw folder with show_tree(root).')
+    train_paths = {os.path.realpath(p) for p, _ in splits['train']}
+    if any(os.path.realpath(p) in train_paths for p, _ in splits['val']):
+        raise ValueError('The same image path appears in both train and val. Check the split.')
 
     for split, limit in [('train', max_train), ('val', max_val)]:
         recs = sorted(splits[split], key=lambda r: r[0])
         if len(recs) > limit:
             recs = sorted(rnd.sample(recs, limit), key=lambda r: r[0])   # random subset, kept in file order
+        stems = {os.path.splitext(os.path.basename(p))[0] for p, _ in recs}
+        if len(stems) != len(recs):
+            raise ValueError(f'Duplicate filenames in {split} would overwrite one another.')
         os.makedirs(f'{out_dir}/images/{split}', exist_ok=True)
         os.makedirs(f'{out_dir}/labels/{split}', exist_ok=True)
         n = 0
@@ -205,7 +215,8 @@ def build_yolo_dataset(root, out_dir, max_train=2000, max_val=400, max_side=1280
         print(f'{split}: wrote {n} images')
 
     with open(yaml_path, 'w') as f:
-        f.write(f'path: {out_dir}\ntrain: images/train\nval: images/val\nnames:\n')
+        path = os.path.abspath(out_dir).replace('\\', '/')
+        f.write(f'path: {json.dumps(path)}\ntrain: images/train\nval: images/val\nnames:\n')
         for i, nm in enumerate(names):
             f.write(f'  {i}: {nm}\n')
     return load_info(out_dir)
@@ -214,7 +225,8 @@ def build_yolo_dataset(root, out_dir, max_train=2000, max_val=400, max_side=1280
 def load_info(out_dir):
     import yaml
     yaml_path = os.path.join(out_dir, 'data.yaml')
-    d = yaml.safe_load(open(yaml_path))
+    with open(yaml_path) as f:
+        d = yaml.safe_load(f)
     names = d['names'] if isinstance(d['names'], dict) else dict(enumerate(d['names']))
     n_tr = len(os.listdir(f'{out_dir}/images/train'))
     n_va = len(os.listdir(f'{out_dir}/images/val'))

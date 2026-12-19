@@ -4,3 +4,12 @@ __pycache__/
 data/
 *.zip
 runs/
+.venv/
+.tools/
+.release/
+.vercel/
+*.log
+*.pyc
+.env*
+kaggle.json
+node_modules/

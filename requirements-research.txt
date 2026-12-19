@@ -1,0 +1,9 @@
+# Python 3.12. Only needed to rerun the detector experiments.
+ultralytics>=8.3,<9
+torch>=2.5,<3
+torchvision>=0.20
+numpy>=1.26,<3
+opencv-python>=4.10,<6
+pandas>=2,<3
+matplotlib>=3.8,<4
+PyYAML>=6,<7
