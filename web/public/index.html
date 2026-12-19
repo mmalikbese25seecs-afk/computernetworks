@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04131d">
+<meta name="description" content="Follow a maritime rescue frame from drone to vessel, then test region-aware compression on your own image. Measure JPEG payloads and run two trained detectors on your device.">
+<script>if(/^#[a-f0-9]{10}$/.test(location.hash))location.replace("/mission/"+location.hash)</script>
+<link rel="stylesheet" href="/lab.css">
+<title>SeaLink — Maritime Rescue Vision</title>
+<link rel="stylesheet" href="/bay.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="labicon" viewBox="0 0 24 24"><path d="M9 3h6M10 3v7L4 19a1.5 1.5 0 0 0 1.3 2.2h13.4A1.5 1.5 0 0 0 20 19l-6-9V3M7.6 14h8.8"/><path d="M10 17h.1m3 1h.1" stroke-width="2.3"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4.7v14.6c0 1 1 1.45 1.85.98L20 13a1.15 1.15 0 0 0 0-2L7.85 3.72C7 3.25 6 3.7 6 4.7Z" fill="currentColor" stroke-width="1"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+<symbol id="soundOff" viewBox="0 0 24 24"><path d="M11.5 4 6 9H2.5v6H6l5.5 5ZM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="soundOn" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2v6h3.5l5.5 5ZM15 8q3.5 4 0 8m3-11q6.5 7 0 14"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M8 4v5H3m18 0h-5V4M8 20v-5H3m18 0h-5v5"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M4 15v4c0 1 .8 2 2 2h12c1.2 0 2-1 2-2v-4M12 3v12m-5-7 5-5 5 5"/></symbol>
+<symbol id="focus" viewBox="0 0 24 24"><path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r=".7" fill="currentColor"/></symbol>
+<symbol id="drone" viewBox="0 0 28 28"><path d="M10 12h8l-1 4h-6Zm0 1-6-2V8m14 5 6-2V8M1 8h7m12 0h7m-16 8-3 1-1 4m10-5 3 1 1 4"/><circle cx="14" cy="19.5" r="1.5"/></symbol>
+<symbol id="signal" viewBox="0 0 24 24"><path d="M4 20v-3m5 3v-8m5 8V8m5 12V4" stroke-width="2.5"/></symbol>
+<symbol id="activity" viewBox="0 0 24 24"><path d="M1 12h5l4-9 4.4 18 3.3-9H23"/></symbol>
+<symbol id="mouse" viewBox="0 0 20 30"><rect x="2" y="1" width="16" height="27" rx="8"/><path d="M10 7v5" stroke-width="2.4"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" stroke-width="2"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" stroke-width="2"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+<symbol id="sample" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="m21 15-5-4-9 9"/></symbol>
+</defs></svg>
+<header id="mast">
+<a class="brand" href="#overview" aria-label="SeaLink overview">
+<svg viewBox="0 0 52 42" aria-hidden="true" fill="currentColor"><path d="M1 17C11 17 13 4 23 4c9 0 12 10 19 10 4.5 0 7.5-2.1 10-5.3C50.2 15 46 20 39 20c-9.2 0-12.2-9-19.3-9C13.6 11 8.8 19 1 17Z"/><path d="M0 26c9.5 0 13-11.5 21.2-11.5 8.6 0 11.7 9.2 20.5 9.2 4.8 0 7.5-2.5 10.3-5.3-2.2 6.7-7 11.3-14.4 11.3-9 0-12.3-8.3-18.4-8.3C11 21.4 7.8 29 0 26Z"/><path d="M2 34.5c7.2 0 11.6-9.4 18.3-9.4 7.4 0 11.4 8 19.3 8 3.6 0 6.6-1.5 9.4-3.5C46.1 35.7 41 39 35 39c-8.2 0-11.5-7.2-17.8-7.2-5.6 0-9.5 5.5-15.2 2.7Z"/></svg>
+SeaLink</a>
+<nav aria-label="Main"><a href="#overview" id="nHome" aria-current="page">Overview</a><a href="#pipeline" id="nStory">Pipeline</a><a href="#lab" id="nLab">Lab</a></nav>
+<div class="utility">
+<button class="utilityBtn" id="audio" aria-pressed="false" title="Toggle ocean sound" aria-label="Ocean sound"><svg class="ic"><use href="#soundOff"/></svg><span>Sound off</span></button>
+<i></i><button class="utilityBtn" id="full" title="Enter fullscreen" aria-label="Enter fullscreen"><svg class="ic"><use href="#expand"/></svg></button>
+</div>
+</header>
+<main id="tour">
+<section id="overview" aria-label="Overview">
+<div id="view">
+  <div id="scene">
+    <img id="bayPhoto" width="1881" height="836" alt="A swimmer in an orange life vest and a rescue cutter in rough water off a coastal city at sunset." fetchpriority="high" draggable="false" src="/art/bay.webp">
+    <canvas id="water" hidden aria-hidden="true"></canvas>
+    <canvas id="atmosphere" width="1881" height="836" aria-hidden="true"></canvas>
+  </div>
+  <div id="aircraft">
+    <svg viewBox="505 0 1230 560" role="img" aria-label="An orange search drone hovering above the bay">
+      <defs>
+        <!-- Outline of the airframe in the original photograph's pixel coordinates. -->
+        <clipPath id="airframe">
+          <path clip-rule="evenodd" d="M781 343L773 331L770 302L776 296L775 272L781 265L781 247Q795 239 817 245L817 261L827 269L830 297L850 298L951 282L977 276L990 277L995 269L1012 251L1049 215Q1065 204 1126 198Q1178 193 1203 221L1231 218L1240 229L1242 235L1326 214L1379 196L1381 161L1397 152L1396 131Q1406 123 1428 128L1429 149L1447 157L1451 210L1443 234L1431 249L1411 252L1389 239L1374 236L1263 272L1285 282L1304 310L1325 313L1327 320L1421 332L1461 335L1461 312L1473 305L1473 293L1498 292L1498 305L1508 313L1508 352L1502 359L1498 373L1477 375L1468 362L1455 354L1324 349L1318 354L1298 353L1289 365L1326 458L1348 468Q1352 479 1340 478L1327 472L1314 465L1281 452Q1273 446 1281 440L1291 440L1304 448L1276 381L1253 394L1169 403L1166 415L1156 416L1148 438L1124 442L1109 492Q1114 505 1102 504L1092 504L1084 500L996 489L990 491L966 488Q960 483 967 475L979 476L991 478L1024 386L1014 394L1013 403L996 406L989 397L981 394L980 353L988 347L988 335L1009 335L1009 346L1018 350L1033 348L1044 332L1012 317L1006 313L960 313L849 324L825 331L818 343L812 348L789 349Z
+          M1006 482L1091 492L1108 443Q1085 444 1076 429L1073 421L1060 420L1057 393L1066 386L1074 386L1080 370L1090 361L1097 338L1084 336L1072 367L1048 368Z
+          M1273 376L1250 325L1264 375Z"/>
+        </clipPath>
+        <radialGradient id="disc"><stop stop-color="#151317" stop-opacity=".48"/><stop offset=".6" stop-color="#201e23" stop-opacity=".20"/><stop offset=".96" stop-color="#433833" stop-opacity=".16"/><stop offset="1" stop-color="#d2aba0" stop-opacity=".22"/></radialGradient>
+        <g id="prop">
+          <circle r="100" fill="url(#disc)"/>
+          <g class="blades">
+            <path fill="#0b1117" d="M-98 -18Q-84 -46 0 -4Q77 -26 98 18Q84 46 0 4Q-77 26 -98 -18"/>
+          </g>
+        </g>
+      </defs>
+      <use href="#prop" transform="translate(998 339) scale(1.4 .27)"/>
+      <use href="#prop" transform="translate(1485 295) rotate(-4) scale(1.6 .33)"/>
+      <use href="#prop" transform="translate(799 248) rotate(-4) scale(2.1 .47)"/>
+      <use href="#prop" transform="translate(1411 130) rotate(-6) scale(2.3 .53)"/>
+      <image href="/art/drone.webp" width="1672" height="941" clip-path="url(#airframe)"/>
+      <circle cx="1440" cy="211" r="7" fill="white" class="led port"/>
+      <circle cx="779" cy="318" r="6" fill="white" class="led starboard"/>
+    </svg>
+  </div>
+  <div class="veil"></div>
+  <button id="lock" aria-label="See how swimmers are detected" title="Simulated detection · Explore this stage"><i></i><i></i><i></i><i></i><span>SWIMMER <b>DEMO</b></span></button>
+  <div id="pins" hidden></div>
+</div>
+<div class="heroCopy">
+  <div class="eyebrow"><svg class="ic"><use href="#focus"/></svg> Maritime search &amp; rescue</div>
+  <h1>Weak signal.<br><span>Clear sight.</span></h1>
+  <p>SeaLink compresses the water around likely swimmers. Test how many bytes you can save while keeping swimmers visible.</p>
+  <div class="actions">
+    <a class="btn primary" href="#lab"><svg class="ic"><use href="#labicon"/></svg>Open the Lab</a>
+    <a class="btn" id="enterBay" href="#bay"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16.6 7.4-2.9 6.3-6.3 2.9 2.9-6.3z" fill="currentColor"/></svg>Explore the bay</a>
+  </div>
+  <div class="heroFilms"><button id="watchRescue" aria-haspopup="dialog"><svg class="ic"><use href="#play"/></svg>Watch rescue <small>0:41</small></button><button id="watch"><svg class="ic"><use href="#play"/></svg>Watch pipeline</button></div>
+</div>
+<div id="look" hidden>
+  <a class="glass" id="leaveBay" href="#overview"><svg class="ic"><use href="#prev"/></svg>Exit view</a>
+  <div class="glass" id="lens">
+    <button id="farther" aria-label="Zoom out">−</button><output id="magnification" aria-live="off">1.0×</output><button id="nearer" aria-label="Zoom in">+</button>
+    <button id="resetCam" title="Reset camera" aria-label="Reset camera"><svg class="ic"><use href="#focus"/></svg></button>
+  </div>
+  <div id="location">
+    <div aria-live="polite" aria-atomic="true">
+      <div class="eyebrow" id="placeIndex"></div>
+      <h2 id="placeName"></h2><p id="placeNote"></p>
+    </div>
+    <div id="storyActions"><button aria-haspopup="dialog" id="startFilm" class="btn primary"></button><button id="placeAction"></button></div>
+  </div>
+  <div id="places">
+    <button id="west" class="round" aria-label="Previous view"><svg class="ic"><use href="#prev"/></svg></button>
+    <div id="stops"></div>
+    <button id="east" class="round" aria-label="Next view"><svg class="ic"><use href="#next"/></svg></button>
+  </div>
+</div>
+
+<div class="instruments" aria-label="Simulated flight data">
+<div><svg class="ic"><use href="#drone"/></svg><div><small>Altitude</small><strong>32.0 <span>m</span></strong></div></div>
+<div><svg class="ic"><use href="#signal"/></svg><div><small>Uplink</small><strong><b id="uplink">4.0</b> <span>Mbps</span></strong></div></div>
+<div><svg class="ic"><use href="#activity"/></svg><div><small>Latency</small><strong><b id="latency">300</b> <span>ms</span></strong></div></div>
+</div>
+<a id="explore" href="#pipeline"><svg class="ic"><use href="#mouse"/></svg>Scroll down</a>
+<div id="radar" aria-hidden="true"><div class="scope"><div class="sweep"></div></div><svg id="dial" viewBox="-70 -70 140 140"></svg></div>
+</section>
+<section id="pipeline" aria-label="Rescue pipeline">
+<div class="pinned" id="pinned">
+<div id="sceneBack"><img src="/art/bridge.webp" id="bridge" alt=""><img id="linkImg" src="/art/link.webp" alt=""></div>
+<div class="pipeGrid">
+<div class="narrative">
+<div class="eyebrow"><svg class="ic"><use href="#focus"/></svg><span id="stepNum"></span></div>
+<h2 id="stepTitle"></h2><p id="stepText"></p>
+<div id="context"></div>
+</div>
+<div class="monitor">
+<div class="cameraTop"><span id="cameraTitle"></span><span id="cameraId"></span></div>
+<div id="viewport"><img src="/art/sample.webp" id="sampleImg" alt="Aerial image of three swimmers in orange life jackets"><canvas id="fx" width="1280" height="720" role="img" aria-label="Simulated camera view"></canvas><div class="corners"><i></i><i></i><i></i><i></i></div></div>
+<div class="cameraBase"><span id="frameNote"></span><span id="readout"></span></div>
+</div>
+</div>
+<div id="transport"><div id="stageNav" aria-label="Pipeline stages"></div>
+<div class="player">
+<button class="round" id="back" title="Previous stage" aria-label="Previous stage"><svg class="ic"><use href="#prev"/></svg></button>
+<button class="round" id="playBtn" title="Play walkthrough" aria-label="Play walkthrough"><svg class="ic"><use href="#play"/></svg></button>
+<button class="round" id="nextBtn" title="Next stage" aria-label="Next stage"><svg class="ic"><use href="#next"/></svg></button>
+</div></div></div></section>
+</main>
+<main id="lab" hidden>
+<div class="container">
+<div class="labHeading"><div><div class="eyebrow"><svg class="ic"><use href="#labicon"/></svg>On-device detection</div><h1>Transmission lab</h1></div>
+<p>Compare compression on the same photo. <a class="stationLink" href="/mission/">Open Mission control for video and live pairing ↗</a></p></div>
+<div class="panels">
+<section class="panel inputPanel"><div class="panelHead"><h2>Drone image</h2><span class="meta" id="dims">Sample</span></div>
+<input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<button id="drop" aria-label="Browse or drop an image"><span>Drop a photo here or browse</span></button>
+<div class="actions"><button class="btn" id="browse"><svg class="ic"><use href="#upload"/></svg>Upload photo</button><button id="smp" class="btn"><svg class="ic"><use href="#sample"/></svg>Use sample</button></div>
+<p class="hint" id="sourceNote">Drop a JPG, PNG or WebP on the image to replace it.</p>
+</section>
+<section class="panel config"><div class="panelHead"><h2>Link settings</h2><button class="textButton" id="reset">Reset defaults</button></div>
+<fieldset><legend>Compression</legend><div class="seg" id="alg"><button data-a="roi" aria-pressed="true">ROI-v3</button><button data-a="abr" aria-pressed="false">ABR</button><button data-a="cmp" aria-pressed="false">Compare</button></div></fieldset>
+<fieldset><legend>Network preset</legend><div class="seg" id="pre"><button data-p="12,40,0">Clear</button><button data-p="0.5,250,0" aria-pressed="true">Constrained</button><button data-p="0.5,700,35">Severe</button></div></fieldset>
+<div id="knobs">
+<label>Frame budget<output id="v1" for="fb"></output><input type="range" id="fb" min="5" max="120" value="25"></label>
+<label>Bandwidth<output id="v2" for="bw"></output><input type="range" id="bw" min="0.5" max="20" step=".5" value="0.5"></label>
+<label>Delay<output id="v3" for="dl"></output><input type="range" id="dl" min="0" max="1000" step="10" value="250"></label>
+<label>Chunk loss<output id="v4" for="ls"></output><input type="range" id="ls" min="0" max="100" value="0"></label>
+</div>
+<label id="matchRow"><input id="match" type="checkbox" checked> Match ABR to the ROI payload</label>
+<div class="runRow"><button role="switch" aria-checked="false" id="deep"><i></i>Deep scan</button><button class="btn primary" id="run"><svg class="ic"><use href="#play"/></svg>Run pipeline</button></div>
+</section></div>
+<section id="pipelineStatus" class="panel">
+<div id="steps"></div><div id="bar"><i></i></div><div id="msg" role="status">Loading the sample…</div>
+</section>
+<div id="savings" hidden></div><div id="out"></div>
+<section id="evidence" class="panel"><div class="panelHead"><h2>Compression study</h2><a class="stationLink" href="/research/proposal_val_fast.csv" download>Download CSV ↓</a></div><div id="study"></div></section>
+<p class="note">Photos stay on this device in the Lab. The link is simulated. Both detectors can miss swimmers. For a direct WebRTC transfer, use <a href="/mission/" class="stationLink">Mission control</a>. <a href="/source.zip" class="stationLink" download>Source code · AGPL-3.0</a></p>
+</div>
+</main>
+<dialog id="zoom"><div class="panelHead"><h2 id="zoomTitle"></h2><button id="dismiss" class="round" aria-label="Close image"><svg class="ic"><use href="#close"/></svg></button></div><div id="large"></div></dialog>
+<dialog id="cinema" aria-labelledby="filmTitle">
+ <div id="screen">
+  <video id="movie" playsinline preload="none" aria-label="SeaLink rescue film with dialogue"></video>
+  <div id="lines" aria-live="polite"></div>
+ </div>
+ <div id="movieHead" class="trim">
+  <div><div class="eyebrow" id="chapterNo"></div><h2 id="filmTitle"></h2></div>
+  <button id="closeFilm" aria-label="Back to the bay" title="Back to the bay (Esc)"><svg class="ic"><use href="#close"/></svg></button>
+ </div>
+ <div id="finish" hidden>
+  <h2 id="endLine"></h2>
+  <button id="continueFilm" class="btn primary"></button>
+  <button id="replayFilm" class="btn">Replay</button>
+ </div>
+ <div id="movieFoot" class="trim">
+  <input type="range" min="0" step="0.01" value="0" id="seekFilm" aria-label="Scene position">
+  <div id="movieButtons">
+   <button id="toggleFilm" title="Play or pause (Space)" aria-label="Pause"></button>
+   <button id="prevFilm" aria-label="Previous scene" title="Previous scene"><svg class="ic"><use href="#prev"/></svg></button>
+   <button id="nextFilm" aria-label="Next scene" title="Next scene"><svg class="ic"><use href="#next"/></svg></button>
+   <output id="timeFilm" aria-live="off"></output>
+   <button id="captions" aria-label="Captions" title="Captions (C)" aria-pressed="true">CC</button>
+   <button id="movieSound" title="Movie sound (M)" aria-label="Sound"></button><input type="range" min="0" max="1" step=".05" value="1" id="movieVolume" aria-label="Movie volume">
+  </div>
+ </div>
+</dialog>
+
+
+<script src="/bay.js"></script>
+<script src="/lab.js"></script>
+</body></html>
+
+<!--
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Copyright 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+-->

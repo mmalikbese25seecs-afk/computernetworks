@@ -1,0 +1,24 @@
+#lab .stationLink{color:var(--cyan);font-size:.9rem;text-decoration:underline;text-underline-offset:4px}
+#lab .labHeading a{display:block;margin-top:6px}
+#matchRow{font-size:.88rem;color:#c2d6e4;cursor:pointer}
+#match{accent-color:var(--cyan);vertical-align:middle;margin-right:5px;width:17px;height:17px}
+.byteBar{display:flex;height:7px;overflow:hidden;border-radius:6px;margin:18px 0 8px}
+.byteBar i{background:#55dbe9}
+.byteBar i:nth-child(2){background:#ffbe5d}
+.byteBar i:last-child{background:#e5eaef}
+#lab .byteKey{font-size:.77rem;color:#b9ccd6;line-height:1.65}
+#lab .tileToggle{margin-top:10px;text-decoration:underline;text-underline-offset:4px}
+#savings:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px;margin-top:18px}
+#savings>div{display:grid;grid-template-columns:1fr auto;align-items:center;background:linear-gradient(110deg,#103747,#0a202e);border:1px solid #426271;border-radius:14px;padding:18px 22px;gap:8px;color:#c4dce5;font:.86rem var(--mono)}
+#savings strong{grid-row:2;grid-column:1/-1;font:600 clamp(1.55rem,2.8vw,2.35rem) Inter,sans-serif;color:var(--cyan);letter-spacing:-.035em}
+#savings span:last-child{text-align:right}
+#lab #evidence{margin-top:20px}
+#study p{font-size:.9rem;color:#bbd0dd;margin-top:16px;line-height:1.55}
+#study>div{overflow-x:auto;margin-top:13px}
+#study table{width:100%;border-collapse:collapse;font:400 .88rem var(--mono);text-align:right;white-space:nowrap}
+#study td{padding:12px 14px;border-bottom:1px solid var(--line)}
+#study td:nth-child(-n+2){text-align:left}
+#study tr:first-child{color:#b3cad8;font-family:Inter,sans-serif}
+#study tr:nth-child(even){background:#0b3b4566;color:var(--cyan)}
+@media(max-width:960px){#savings>div{grid-template-columns:1fr;padding:16px}#savings span:last-child{text-align:left}}
+@media(max-width:740px){#lab .labHeading p{display:block;font-size:.87rem;align-self:flex-start}#lab .labHeading{display:grid;gap:10px}#evidence .panelHead{flex-wrap:wrap}#lab #out.compare{grid-template-columns:1fr}#study td{padding:10px}}
