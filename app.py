@@ -29,10 +29,10 @@ def pct(value: float) -> str:
     return f"{value:.1%}"
 
 
-def show_chart(path: str, caption: str, use_container_width: bool = True) -> None:
+def show_chart(path: str, caption: str) -> None:
     image_path = RESULTS / path
     if image_path.exists():
-        st.image(str(image_path), caption=caption, use_container_width=use_container_width)
+        st.image(str(image_path), caption=caption, width="stretch")
     else:
         st.info(f"Figure not found: results/{path}")
 
@@ -59,20 +59,23 @@ with st.sidebar:
     st.header("Project guide")
     section = st.radio(
         "Explore",
-        ["Overview", "Compare methods", "Choose a bandwidth", "Network conditions", "How to demo"],
+        ["Overview", "Compare methods", "Choose a bandwidth", "Network conditions", "Browser results", "How to demo"],
         label_visibility="collapsed",
     )
     st.divider()
     st.caption("EE-353 Computer Networks · Stage 3 experiments")
-    st.caption("Results use a 150-frame validation stream and 10 simulated bandwidth traces.")
+    st.caption("The Python study uses 150 frames. The browser study uses 40 labelled photos.")
+    st.markdown("[Open the live Lab](https://sealink-maritime-live.vercel.app/#lab)")
 
 if section == "Overview":
     st.markdown("### What did the final experiment find?")
     a, b, c, d = st.columns(4)
     a.metric("ABR victim recall", pct(baseline["victim_recall"]))
-    b.metric("ROI-v2 victim recall", pct(proposed["victim_recall"]), f"+{recall_gain:.1%}")
+    b.metric("ROI-v2 victim recall", pct(proposed["victim_recall"]), f"{100 * recall_gain:+.1f} percentage points")
     c.metric("Mean frame size", f"{proposed['mean_kb_per_frame']:.1f} KB", f"{bandwidth_saved:.1%} less than ABR")
-    d.metric("ROI-v2 frames over budget", f"{proposed['frames_over_budget']:.1f}%", "ABR: 5.3%")
+    # Each trace has 150 frames. The CSV stores the count, averaged over traces.
+    d.metric("ROI-v2 frames over budget", f"{proposed['frames_over_budget']:.1f} / 150",
+             f"ABR {baseline['frames_over_budget']:.1f} / 150", delta_color="off")
 
     st.info(
         "**Plain-language result:** with the evaluated link traces, prioritising likely swimmer "
@@ -109,7 +112,7 @@ elif section == "Compare methods":
         )
         fig.update_yaxes(tickformat=".0%", rangemode="tozero")
         fig.update_layout(showlegend=False)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     with right:
         fig = px.bar(
             methods, x="method", y="mean_kb_per_frame", error_y="mean_kb_per_frame_ci95",
@@ -118,13 +121,13 @@ elif section == "Compare methods":
             color_discrete_sequence=["#2878B5", "#6C91BF", "#38A6A5", "#F28E2B"],
         )
         fig.update_layout(showlegend=False)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     st.dataframe(
         methods[["method", "victim_recall", "victim_recall_ci95", "victim_precision", "mean_kb_per_frame", "frames_over_budget"]]
-        .rename(columns={"method": "Method", "victim_recall": "Recall", "victim_recall_ci95": "Recall 95% CI", "victim_precision": "Precision", "mean_kb_per_frame": "KB / frame", "frames_over_budget": "Frames over budget (%)"})
-        .style.format({"Recall": "{:.1%}", "Recall 95% CI": "±{:.1%}", "Precision": "{:.1%}", "KB / frame": "{:.1f}", "Frames over budget (%)": "{:.1f}%"}),
+        .rename(columns={"method": "Method", "victim_recall": "Recall", "victim_recall_ci95": "Recall 95% CI", "victim_precision": "Precision", "mean_kb_per_frame": "KB / frame", "frames_over_budget": "Mean over budget / 150"})
+        .style.format({"Recall": "{:.1%}", "Recall 95% CI": "±{:.1%}", "Precision": "{:.1%}", "KB / frame": "{:.1f}", "Mean over budget / 150": "{:.1f}"}),
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
     )
     show_chart("fig_s3_recall_vs_kb.png", "Recall versus mean encoded frame size across fixed bandwidth budgets.")
 
@@ -157,7 +160,7 @@ elif section == "Choose a bandwidth":
         )
         fig.update_yaxes(tickformat=".0%", rangemode="tozero")
         fig.update_layout(showlegend=False)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.caption("This selector displays previously measured sweep results. It does not re-run YOLO or simulate new frames.")
 
 elif section == "Network conditions":
@@ -176,8 +179,37 @@ elif section == "Network conditions":
             labels={"loss_rate_pct": "Packet loss (%)", "victim_recall": "Victim recall", "method": "Method"},
         )
         fig.update_yaxes(tickformat=".0%")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     st.warning("The simulator assumes packets can be decoded independently. Plain JPEG normally needs complete-frame data, so this is a simplifying network model.")
+
+elif section == "Browser results":
+    st.markdown("### How many small swimmers did the receiver find?")
+    study = read_csv("proposal_val_fast.csv")
+    if study.empty:
+        st.warning("Restore results/proposal_val_fast.csv to see the browser comparison.")
+        st.stop()
+    st.caption("40 photos, 196 labelled swimmers, 167 small. Fast scan, every photo, zero loss.")
+    st.write("For each photo, ABR-fit compresses the whole image using the actual number of "
+             "bytes used by ROI-v3 as its limit. JPEG quality steps leave some bytes unused.")
+    methods = study[study.method.isin(["ROI-v3", "ABR-fit"])].copy()
+    controls = read_csv("margin_val_fast.csv")
+    if not controls.empty:
+        st.write("ABR-full can use the whole limit. Fixed keeps the same tile encoder and gives "
+                 "all candidates half the available padding. Fixed found as many or slightly more "
+                 "small swimmers than ROI-v3 on these photos.")
+        extra = controls[controls.method.isin(["ABR-full", "Fixed"])]
+        methods = pd.concat([methods, extra], ignore_index=True).sort_values("budget", kind="stable")
+    st.dataframe(methods[["budget", "method", "meanKB", "savedPct", "smallTP", "smallRecall", "recall", "precision"]]
+                 .rename(columns={"budget": "Limit (KB)", "method": "Method", "meanKB": "Mean KB",
+                                  "savedPct": "Saved (%)", "smallTP": "Found / 167", "smallRecall": "Small recall (%)",
+                                  "recall": "Recall (%)", "precision": "Precision (%)"}), hide_index=True)
+    fig = px.bar(methods, x="budget", y="smallRecall", color="method", barmode="group",
+                 labels={"budget": "Frame limit (KB)", "smallRecall": "Small swimmer recall (%)", "method": "Method"})
+    fig.update_xaxes(type="category")
+    fig.update_yaxes(range=[0, 100])
+    st.plotly_chart(fig, width="stretch")
+    st.caption("Small means the longest box side is at most 3.5% of the longest image side. "
+               "Savings are relative to the input JPEGs. Images from one flight may repeat swimmers.")
 
 else:
     st.markdown("### A simple 3-minute project demonstration")
@@ -185,14 +217,14 @@ else:
         "1. **Set the problem (30 sec):** a rescue drone has a changing, low-capacity connection. "
         "Ask: should every pixel get equal priority?\n"
         "2. **Show the idea (45 sec):** ABR picks JPEG quality for the whole frame. ROI-v2 runs a "
-        "lightweight scout, marks likely swimmer tiles, sends those at higher quality, and reduces "
+        "scout pass, marks likely swimmer tiles, sends those at higher quality, and reduces "
         "background detail to fit the budget.\n"
         "3. **Use this dashboard (60 sec):** show the trace comparison, then use **Choose a bandwidth** "
         "to compare methods at 0.35× or 0.5× budget. Point out recall and over-budget frames.\n"
         "4. **Close honestly (30 sec):** ROI-v2 has higher average recall at lower mean bytes in these "
         "experiments; discuss the independent-packet assumption and the need to evaluate on real links."
     )
-    st.markdown("### Visual evidence from the notebooks")
+    st.markdown("### Examples from the experiments")
     one, two = st.columns(2)
     with one:
         show_chart("fig_s3_roi_demo.png", "Example of the proposed ROI-v2 encoder.")
@@ -200,11 +232,9 @@ else:
         show_chart("fig_baseline_detection_demo.png", "Baseline detector predictions on validation images.")
     st.markdown("### What is live, and what is precomputed?")
     st.markdown(
-        "This free-hosting UI reads the saved experiment CSVs and figures. It does not load the 22 MB "
-        "detector or perform live video inference. Full training and the 150-frame experiments run in "
-        "the provided Colab notebooks with a GPU and SeaDronesSee data. That separation keeps the "
-        "demo quick to open and avoids pretending the saved tables are live predictions."
+        "This dashboard reads saved CSVs and figures. Use python src/run.py all to rerun the "
+        "Python experiments on a prepared dataset. The linked Lab runs the browser models on your device."
     )
 
 st.divider()
-st.caption("Source: saved Stage 3 experiment artifacts in results/. Check the report for dataset, protocol, and limitations.")
+st.caption("Saved results from the Python and browser experiments. See the README for the setup and limitations.")

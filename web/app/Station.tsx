@@ -1,0 +1,335 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {Activity, ArrowRight, BookOpen, Camera, Check, CircleAlert, Copy, Drone, FileImage, Sun, Moon, CircleHelp, ArrowRightLeft, LoaderCircle, Monitor, Radio, RadioTower, Send, Square, Upload, Video, Waves, X} from 'lucide-react'
+import {detect,preload,type Box} from '../core/detect'
+import {snapshot,type Method} from '../core/codec'
+import {local,pair, type Message, type Wire} from '../core/link'
+import {prepare,receiver,sender,pause,type Result,type Settings} from '../core/mission'
+import {Standby, Aircraft, Chart, Preview, Research, ResultView, kb, percent} from './visuals'
+import {Controls} from './controls'
+
+type Mode = 'local'|'sender'|'receiver'
+const modes = [['local','Both stations', Monitor],['sender','Sender',Drone],['receiver','Receiver',RadioTower]] as const
+const initial:Settings={method:'ROI-v3',budget:25,delay:0,rate:0,loss:0,events:true,deep:false}
+const explain = (e:unknown)=>e instanceof Error ? e.message : String(e)
+const valid = /^[a-f0-9]{10}$/
+function sizeChange(bytes:number,reference:number) {
+  if(bytes===reference) return 'Same size'
+  const change=100*Math.abs(bytes-reference)/reference
+  return (change<.1?'<0.1':change.toFixed(1))+'% '+(bytes<reference?'smaller':'larger')
+}
+
+export default function Home(){
+  const [mode,setMode] = useState<Mode>('local')
+  const [join,setJoin] = useState('')
+  const [day,setDay]=useState(false)
+  const [help,setHelp]=useState(false)
+  const [research,setResearch] = useState(false)
+  const [mounted,setMounted] = useState(false)
+  useEffect(()=>{
+    setDay(localStorage.getItem('theme')==='day')
+    const code=location.hash.slice(1)
+    if(valid.test(code)){setJoin(code);setMode('sender')}
+    setMounted(true)
+  },[])
+  return <div className={'shell '+(day?'day':'night')}>
+    <nav><div className="wrap">
+      <a className="brand" href="/#lab" aria-label="Back to the SeaLink compression lab"><span><Waves/></span>SeaLink<small>Back to the Lab</small></a>
+      <div className="navlinks"><button className={help?'selected':''} onClick={()=>setHelp(!help)}><CircleHelp/> How it works</button>
+        <button onClick={()=>setResearch(true)}><BookOpen/> Research</button>
+        <button className="theme" aria-label="Toggle light mode" title="Switch display theme" onClick={()=>{localStorage.setItem('theme',day?'night':'day');setDay(!day)}}>{day?<Moon/>:<Sun/>}</button></div>
+    </div></nav>
+    <main className="wrap">
+      <div className="heading"><div><h1>Mission control</h1></div>
+        <div className="toggle modes">{modes.map(([key,title,Icon])=><button key={key} aria-pressed={key===mode} onClick={()=>{
+          if(key!==mode){history.replaceState(null,'',location.pathname);setJoin('');setMode(key)}
+        }}><Icon/> {title}</button>)}</div>
+      </div>
+      {help&&<aside className="help panel">
+        <button aria-label="Close guide" onClick={()=>setHelp(false)}><X/></button>
+        <div><b>01 / Detect</b><p>Choose a drone photo. The scout looks for swimmers. Deep scan tries a second scale for closer shots.</p></div>
+        <div><b>02 / Encode</b><p>ROI-v3 gives smaller, less certain detections extra context. ABR gives the whole frame one JPEG quality. Compare sends both at the same budget.</p></div>
+        <div><b>03 / Verify</b><p>The receiver scans the reconstructed photo. Tap the grid to see priority tiles in gold. Detections can include false positives.</p></div>
+      </aside>}
+      {mounted&&<Station key={mode+join} mode={mode} join={join} connect={setJoin}/>}
+      <footer>SeaLink · EE-353 Computer Networks <a href="/source.zip" download>Source code · AGPL-3.0</a></footer>
+    </main>
+    {research && <Research close={()=>setResearch(false)}/>}
+  </div>
+}
+
+function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string)=>void}){
+  const drone=mode!=='receiver', ground=mode!=='sender'
+  const [settings,setSettings]=useState(initial)
+  const [code,setCode]=useState(join)
+  const [retry,setRetry]=useState(0)
+  const [qr,setQr]=useState('')
+  const [copied,setCopied]=useState(false)
+  const [link,setLink]=useState('Connecting')
+  const [model,setModel]=useState('Loading models')
+  const [busy,setBusy]=useState('')
+  const [preview,setPreview]=useState<HTMLCanvasElement|null>(null)
+  const [loaded,setLoaded]=useState(0)
+  const [error,setError]=useState('')
+  const [notes,setNotes]=useState<string[]>([])
+  const [source,setSource]=useState<{photo:HTMLCanvasElement,boxes:Box[],ms:number,original:number,deep:boolean}>()
+  const [sizes,setSizes]=useState<{method:Method,bytes:number}[]>([])
+  const [results,setResults]=useState<Result[]>([])
+  const [history,setHistory]=useState<string[]>([])
+  const [summary,setSummary]=useState('Select a photo to begin')
+  const [counts,setCounts]=useState({sent:0,bytes:0,drops:0,packets:0})
+  const [movie,setMovie]=useState('')
+  const [streaming,setStreaming]=useState(false)
+  const [drag,setDrag]=useState(false)
+  const file=useRef<HTMLInputElement>(null), video=useRef<HTMLVideoElement>(null)
+  const tx=useRef<ReturnType<typeof sender>|null>(null)
+  const serial=useRef(0), running=useRef(false), lock=useRef(false)
+  const [modelRetry,reload]=useState(0)
+  const ready = link==='Connected'
+  function log(text:string){
+    const time = new Date().toTimeString().slice(0,8)
+    setNotes(prev=>[time+'  '+text,...prev].slice(0,60))
+  }
+  function fail(e:unknown){setError(explain(e));log(explain(e))}
+  function show(r:Result){
+    setResults(prev=>[r,...prev.filter(p=>r.header.comparison && p.header.comparison===r.header.comparison && p.header.method!==r.header.method)].slice(0,2))
+    const line = '#'+r.header.id+' · '+r.header.method+' · '+r.boxes.length+' detected'+(r.boxes.length?' · '+percent(r.boxes[0].score):'')+' · '+kb(r.bytes)
+    log(line)
+    setHistory(prev=>[new Date().toTimeString().slice(0,8)+'  '+line,...prev].slice(0,30))
+  }
+
+  useEffect(()=>{
+    let active=true
+    setModel('Loading models')
+    const progress={scout:0,receiver:0}
+    const update=(event:Event)=>{
+      const {role,received}=(event as CustomEvent).detail
+      if(role==='scout'&&drone) progress.scout=received
+      if(role==='receiver'&&ground) progress.receiver=received
+      setLoaded((progress.scout+progress.receiver)/1e6)
+    }
+    window.addEventListener('model-progress',update)
+    // Give signaling priority on a slow first connection.
+    const delay=mode==='local'?600:0
+    const timer=setTimeout(()=>{
+      if(mode==='sender' && join && !ready) return
+      Promise.all([drone&&preload('scout'),ground&&preload('receiver')]).then(()=>{
+        if(active) setModel(mode==='local'?'Models ready':'Model ready')
+      }).catch(e=>{if(active){setModel('Retry models');fail(e)}})
+    },delay)
+    return ()=>{active=false;clearTimeout(timer);window.removeEventListener('model-progress',update)}
+  },[modelRetry,mode==='sender'&&ready])
+
+  useEffect(()=>{
+    let active=true
+    let close:(()=>void)|undefined
+    let receive:((msg:Message)=>void)|undefined
+    let opened=false
+    const timeout=setTimeout(()=>{if(!opened && (mode!=='sender'||join)) failed('Connection timed out. Try reconnecting.')},90000)
+    function failed(s:string){
+      if(!active) return
+      active=false
+      tx.current?.cancel()
+      tx.current=null
+      running.current=false
+      setLink('Disconnected')
+      fail(s)
+      close?.()
+    }
+    function ready(wire:Wire){
+      if (!active) {wire.close();return}
+      opened=true
+      clearTimeout(timeout)
+      setLink('Connected')
+      log(mode==='local'?'Local WebRTC channel open':'Peer connected via WebRTC')
+      if(ground) receive=receiver(wire,show,log,setPreview)
+      else tx.current=sender(wire,log,setBusy)
+    }
+    const hooks={ready,receive:(msg:Message)=>ground?receive?.(msg):tx.current?.reply(msg),failed}
+    async function start(){
+      if (mode==='local') {
+        const wire=await local(hooks,data=>tx.current?.reply(data))
+        if(!active){wire.close();return}
+        tx.current=sender(wire,log,setBusy)
+        close=wire.close
+      } else if (mode==='receiver'||join) {
+        const key=join||crypto.randomUUID().replaceAll('-','').slice(0,10)
+        setCode(key)
+        close=await pair(mode,key,hooks,()=>{
+          if(!active) return
+          clearTimeout(timeout)
+          setLink('Waiting for sender')
+          import('qrcode').then(q=>q.toDataURL(location.origin+'/mission/#'+key,{width:184,margin:2})).then(setQr)
+        })
+        if(!active) close()
+      } else setLink('Enter code')
+    }
+    start().catch(e=>failed(explain(e)))
+    return ()=>{active=false;clearTimeout(timeout);running.current=false;tx.current?.cancel();tx.current=null;close?.()}
+  },[retry])
+
+  useEffect(()=>()=>{if(movie) URL.revokeObjectURL(movie)},[movie])
+
+  // Only one frame can be in flight. A slow receiver never builds up a queue.
+  async function run(photo:HTMLCanvasElement,original=0,previous?:Box[],manual=false){
+    if(lock.current) return
+    lock.current=true
+    setSizes([])
+    setError('')
+    try{
+      if(previous && settings.deep!==source?.deep) previous=undefined
+      setBusy('Scanning photo')
+      setSummary('Scanning for swimmers…')
+      if(mode==='local') setResults([])
+      if(!previous) {
+        setSource({photo,boxes:[],ms:0,original,deep:settings.deep})
+        if(!model.endsWith('ready')) {
+          setBusy('Loading scout')
+          await preload('scout')
+          setBusy('Scanning photo')
+        }
+      }
+      const start=performance.now()
+      const boxes=previous??await detect('scout',photo,settings.deep)
+      const ms=previous ? source!.ms : Math.round(performance.now()-start)
+      setSource({photo,boxes,ms,original,deep:settings.deep})
+      log('Scout found '+boxes.length+' swimmer(s) · '+ms+' ms'+(previous?' (reused)':''))
+      if(!manual && settings.events && !boxes.length) {
+        setSummary('No swimmer detected · held at sender. The scout can miss swimmers. Use Send photo to verify.')
+        log('Photo held by detection rule')
+        return
+      }
+      if(!tx.current || !ready){setSummary('Connect, then press Send photo');return}
+      const methods = settings.method==='Compare' ? ['ROI-v3','ABR'] as const : [settings.method] as const
+      const reports=[]
+      const comparison=methods.length===2 ? serial.current+1 : 0
+      for (const method of methods){
+        setBusy('Encoding '+method)
+        const frame=await prepare(photo,boxes,settings,method,++serial.current,comparison)
+        if(original) setSizes(prev=>[...prev,{method,bytes:frame.bytes.byteLength}])
+        if(!tx.current) throw Error('Reconnect before sending.')
+        setBusy('Sending '+method)
+        const {packets,dropped}=await tx.current.send(frame,settings)
+        setCounts(c=>({sent:c.sent+1,bytes:c.bytes+frame.bytes.byteLength,drops:c.drops+dropped,packets:c.packets+packets}))
+        reports.push(method+' · '+(dropped?'frame dropped':kb(frame.bytes.byteLength)))
+        if(dropped) log(dropped+' of '+packets+' chunks lost')
+      }
+      setSummary(reports.join('  /  '))
+    }catch(e){fail(e);setSummary('Transfer incomplete');running.current=false}
+    finally{setBusy('');lock.current=false}
+  }
+
+  async function choose(f?:File){
+    if(!f || lock.current || running.current) return
+    setError('');setSource(undefined)
+    if(mode==='local') setResults([])
+    if(f.type.startsWith('video/')){
+      setMovie(URL.createObjectURL(f));setSummary('Choose a frame or start live sampling');return
+    }
+    setMovie('')
+    try {
+      const bitmap=await createImageBitmap(f)
+      const photo=snapshot(bitmap)
+      bitmap.close()
+      await run(photo,f.size)
+    } catch {fail('Choose a browser-readable JPG, PNG, WebP or video.')}
+  }
+  async function stream(){
+    const player=video.current
+    if(!player) return
+    if(running.current){running.current=false;player.pause();setStreaming(false);return}
+    running.current=true
+    setStreaming(true)
+    try {
+      await player.play()
+      while(running.current&&!player.ended&&!player.paused){
+        await run(snapshot(player))
+        await pause(120)
+      }
+    } catch(e){fail(e)}
+    finally{running.current=false;setStreaming(false);player.pause()}
+  }
+
+  const blocked=!!busy||streaming
+  const compare=results.length===2 && !preview
+  const ack=notes.find(n=>n.includes('Delivery acknowledged'))?.match(/\d+ ms/)?.[0]
+  const sorted=[...results].sort((a,b)=>b.header.method.localeCompare(a.header.method))
+  const reset=()=>{
+    setSource(undefined);setMovie('');setError('');setSummary('Select a photo to begin')
+    if(mode==='local') setResults([])
+  }
+  return <>
+    <div className="status">
+      <div><i className={ready?'on':''}/>{mode==='local'?'Local WebRTC':'WebRTC'} · {link}</div>
+      <button disabled={model!=='Retry models'} onClick={()=>{setError('');reload(modelRetry+1)}}>
+        {model==='Loading models'?<LoaderCircle className="spin"/>:model==='Retry models'?<CircleAlert/>:<Check/>}{model}{model==='Loading models'&&loaded>0?' · '+loaded.toFixed(1)+' MB':''}</button>
+      {busy&&<span className="job"><LoaderCircle className="spin"/>{busy}</span>}
+      {link==='Disconnected'&&<button onClick={()=>{setError('');setLink('Connecting');setQr('');setCopied(false);setRetry(retry+1)}}>Reconnect</button>}
+    </div>
+    {error&&<div className="error" role="alert"><CircleAlert/>{error}<button onClick={()=>setError('')}><X/></button></div>}
+    {!ready&&mode==='receiver'&&qr&&<div className="pair panel"><img alt="Scan to join the receiver" src={qr}/>
+      <div><h2>Pair the sender</h2><p>Scan with your phone or enter this code in Sender. Keep this tab open.</p>
+      <button onClick={async()=>{await navigator.clipboard.writeText(location.origin+'/mission/#'+code);setCopied(true)}}><b>{code}</b>{copied?<Check/>:<Copy/>} {copied?'Copied':'Copy link'}</button></div></div>}
+    {!ready&&mode==='sender'&&<form className="pair panel" onSubmit={e=>{e.preventDefault();if(valid.test(code)){if(code===join){setError('');setRetry(retry+1)}else connect(code)}}}>
+      <label htmlFor="code">Enter the code shown on the receiver</label>
+      <input id="code" placeholder="Receiver code" autoComplete="off" maxLength={10} value={code} onChange={e=>setCode(e.target.value.toLowerCase().trim())}/>
+      <button className="primary" disabled={!valid.test(code)}>Connect <ArrowRight/></button></form>}
+
+    <div className={'stations '+mode+(compare?' compare':'')}>
+      {drone&&ground&&!compare&&<div className={'bridge '+(busy?'active':'')}><ArrowRight/></div>}
+      {drone&&<section className="panel">
+        <header><Drone/> Drone sender <em>YOLOv8n</em></header>
+        <input type="file" ref={file} hidden accept="image/*,video/*" onChange={e=>{void choose(e.target.files?.[0]);e.target.value=''}}/>
+        <input type="file" id="camera" hidden capture="environment" accept="image/*" disabled={blocked} onChange={e=>{void choose(e.target.files?.[0]);e.target.value=''}}/>
+        <div onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);void choose(e.dataTransfer.files[0])}}>
+        {movie&&<video controls playsInline muted ref={video} src={movie} onError={()=>fail('Video unavailable. Try an MP4 with H.264 video.')}/>}
+        {!movie&&!source&&<div className={'screen drop '+(drag?'drag':'')}>
+          <Chart/><Aircraft/>
+          <strong>{busy||'Drop a maritime photo here'}</strong><span>JPG, PNG, WebP or a short video</span>
+          <button className="primary" disabled={blocked} onClick={()=>file.current?.click()}><Upload/>Choose file</button>
+        </div>}
+        {!movie&&source&&<Preview frame={source.photo} boxes={source.boxes} caption={source.ms?'Scout · '+source.boxes.length+' detected · '+source.ms+' ms':busy||'Photo loaded'}/>}
+        </div>
+        <div className="actionbar">
+          {!movie&&!source&&<div className="hint"><FileImage/> {settings.events?'Auto-send on detection':'Auto-send every photo'}</div>}
+          {(source||movie)&&<button disabled={blocked} onClick={()=>file.current?.click()}><Upload/>Replace</button>}
+          {!movie&&<label htmlFor="camera" className="btn"><Camera/>Camera</label>}
+          {movie&&<><button disabled={blocked} onClick={()=>{try{void run(snapshot(video.current!))}catch(e){fail(e)}}}>Scan frame</button>
+            <button onClick={stream}>{streaming?<Square/>:<Video/>}{streaming?'Stop':'Sample video'}</button></>}
+          {source&&!movie&&<button className="clear" aria-label="Clear photo" title="Clear photo" disabled={blocked} onClick={reset}><X/></button>}
+          {source&&!movie&&<button disabled={!ready||blocked} className="primary" onClick={()=>run(source.photo,source.original,source.ms?source.boxes:undefined,true)}><Send/>Send photo</button>}
+        </div>
+        {(source||movie)&&<div className="report" aria-live="polite">{busy||summary}</div>}
+        {source && !movie && sizes.length>0 && <div className="savings">
+          <div>Original file <b>{kb(source.original)}</b></div>
+          {sizes.map(({method,bytes})=><div key={method}>
+            <span>{method} · {kb(bytes)}</span>
+            <b>{sizeChange(bytes,source.original)}</b>
+          </div>)}
+          <small>Encoded size includes resizing and frame headers. Network overhead is excluded.</small>
+        </div>}
+      </section>}
+      {ground&&compare&&sorted.map(r=><section key={r.header.id} className="panel station">
+        <header><RadioTower/>{r.header.method}<em>{r.header.tiles.length?'Priority tiles':r.header.method!=='ABR'?'Whole-frame fallback':'Whole frame'}</em></header>
+        <ResultView result={r}/>
+      </section>)}
+      {ground&&!compare&&<section className="panel station">
+        <header><RadioTower/> Ground station <em>YOLOv8s</em></header>
+        {preview ? <><Preview frame={preview} boxes={[]} caption="Received · checking for swimmers"/><div className="actionbar"><LoaderCircle className="spin"/>{model.endsWith('ready')?'Running detector':'Waiting for receiver model'}</div></> : !results.length ? <><Standby/><div className="actionbar"><div className="hint"><Radio/> {ready?'Listening for frames':'Awaiting connection'}</div></div></> :
+          results.map(r=><ResultView result={r} key={r.header.id}/>)}
+      </section>}
+    </div>
+    {compare&&<div className="comparison panel"><ArrowRightLeft/>
+        <strong>Same frame · {sorted[0].header.budget/1000} KB each</strong>
+        {sorted.map(r=><span key={r.header.id}>{r.header.method} <b>{r.boxes.length} detected</b> · {kb(r.bytes)}</span>)}
+        <small>{sorted[0].header.method} vs ABR · {sizeChange(sorted[0].bytes,sorted[1].bytes)}</small>
+    </div>}
+    {drone&&<Controls value={settings} onChange={setSettings} disabled={blocked}/>}
+    <section className="panel log"><header><Activity/>Transmission log
+      {drone&&<small>{ack?'Last ACK '+ack+' · ':''}{counts.sent} attempted · {kb(counts.bytes)} encoded · {counts.drops}/{counts.packets} chunks lost</small>}</header>
+      <div>{notes.map((n,i)=><div key={i}>{n}</div>)}</div>
+    </section>
+    {ground&&history.length>0&&<details className="panel history"><summary>Detection history · {history.length} latest frames</summary>
+      {history.map((n,i)=><div key={i}>{n}</div>)}</details>}
+  </>
+}
