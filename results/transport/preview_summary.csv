@@ -1,0 +1,5 @@
+mbps,early,n,previewFrames,replies,matchedFrames,earlyTP,earlyFP,medianLead,medianFinal,p95Final,finalTP,labels
+0.25,0,24,24,0,0,0,0,,1380.0,1462,114,126
+0.25,1,24,24,12,8,44,17,572.5,1339.5,1586,114,126
+2,0,24,24,0,0,0,0,,644.5,742,114,126
+2,1,24,24,0,0,0,0,,1032.0,1217,114,126
