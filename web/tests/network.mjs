@@ -7,7 +7,12 @@ const load=async(name,imports={})=>{
   for(const [key,source] of Object.entries(imports)) js=js.replace('./'+key,'data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
   return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
 }
-const {controller}=await load('budget')
+const {controller,canScanEarly}=await load('budget')
+assert.equal(canScanEarly(18000,.25),true)
+assert.equal(canScanEarly(18000,2),false)
+assert.equal(canScanEarly(18000,0),false)
+assert.equal(canScanEarly(18000,0,{bytes:20000,ackMs:780,detectMs:440,decodeMs:5}),true)
+assert.equal(canScanEarly(18000,.25,{bytes:20000,ackMs:780,detectMs:850,decodeMs:5}),false)
 const auto=controller()
 assert.equal(auto.next(),25)
 const fast={bytes:10000,ackMs:20,totalMs:650,dropped:0,packets:1}

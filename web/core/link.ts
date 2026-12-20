@@ -1,5 +1,25 @@
 // One ordered WebRTC data channel per session.
-export type Wire = { send:(data:string|ArrayBuffer)=>void, close:()=>void }
+export type PathStats = {rttMs:number|null, sent:number, received:number, route:string}
+export type Wire = { send:(data:string|ArrayBuffer)=>void, close:()=>void, stats?:()=>Promise<PathStats|null> }
+
+// Candidate-pair counters cover this connection. Do not export candidate addresses.
+function channelWire(pc:RTCPeerConnection,channel:RTCDataChannel,close:()=>void):Wire {
+  async function stats():Promise<PathStats|null>{
+    try {
+      const report=await pc.getStats()
+      let pairId:string|undefined
+      report.forEach(s=>{if(s.type==='transport'&&s.selectedCandidatePairId) pairId=s.selectedCandidatePairId})
+      const pair=pairId && report.get(pairId)
+      if(!pair || !Number.isFinite(pair.bytesSent) || !Number.isFinite(pair.bytesReceived)) return null
+      const local=report.get(pair.localCandidateId)
+      const remote=report.get(pair.remoteCandidateId)
+      return {sent:pair.bytesSent,received:pair.bytesReceived,
+        rttMs:Number.isFinite(pair.currentRoundTripTime)?Math.round(pair.currentRoundTripTime*1000):null,
+        route:[local?.protocol,local?.candidateType,remote?.candidateType].filter(Boolean).join(' / ')}
+    }catch{return null}
+  }
+  return {send:data=>channel.send(data as ArrayBuffer),close,stats}
+}
 export type Message = string | ArrayBuffer
 type Hooks = { ready:(wire:Wire)=>void, receive:(message:Message)=>void, failed:(reason:string)=>void }
 
@@ -15,7 +35,7 @@ export async function local(hooks:Hooks, replies:(message:Message)=>void) {
   ground.ondatachannel = ({channel})=>{
     channel.binaryType='arraybuffer'
     channel.onmessage = event=>hooks.receive(event.data)
-    hooks.ready({send:data=>channel.send(data as ArrayBuffer),close})
+    hooks.ready(channelWire(ground,channel,close))
   }
   send.onopen = ()=>{ /* Receiver opens after the handshake. */ }
   drone.onconnectionstatechange = ()=>{
@@ -26,7 +46,7 @@ export async function local(hooks:Hooks, replies:(message:Message)=>void) {
     await ground.setRemoteDescription(drone.localDescription!)
     await ground.setLocalDescription(await ground.createAnswer())
     await drone.setRemoteDescription(ground.localDescription!)
-    return {send:(data:Message)=>send.send(data as ArrayBuffer),close}
+    return channelWire(drone,send,close)
   } catch (error) { close(); throw error }
 }
 
@@ -39,7 +59,7 @@ export function pair(role:'sender'|'receiver', code:string, hooks:Hooks, waiting
   const bind = (channel:RTCDataChannel)=>{
     channel.binaryType='arraybuffer'
     channel.onmessage=e=>hooks.receive(e.data)
-    channel.onopen=()=>hooks.ready({send:data=>channel.send(data as ArrayBuffer),close})
+    channel.onopen=()=>hooks.ready(channelWire(pc,channel,close))
     channel.onclose=()=>failed('Peer disconnected. Start a new pairing.')
   }
   pc.onconnectionstatechange=()=>{

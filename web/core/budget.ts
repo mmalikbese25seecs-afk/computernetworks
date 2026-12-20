@@ -5,6 +5,16 @@ export type Observation = {
   bytes:number, ackMs:number, totalMs:number, dropped:number, packets:number
 }
 
+// Permit a speculative receiver scan only if it has a plausible head start.
+// Unknown unpaced paths wait for a measured sample before enabling speculation.
+export function canScanEarly(detailBytes:number,paceMbps:number,last?:{bytes:number,ackMs:number,decodeMs:number,detectMs:number,failed:boolean,dropped:number}){
+  const observed=last&&!last.failed&&!last.dropped&&last.ackMs>last.decodeMs
+    ?8*last.bytes/(last.ackMs-last.decodeMs)/1000:0
+  const rate=paceMbps||observed
+  const needed=Math.max(400,last?.detectMs||0)
+  return rate>0&&8*detailBytes/(rate*1000)>needed
+}
+
 export function controller(){
   let rate=0, budget=25, good=0, cooldown=0
   const history:{lost:number, packets:number}[]=[]
