@@ -11,6 +11,16 @@ SeaLink runs a small detector on the sender to pick areas worth keeping. It send
 background, a second JPEG containing the selected squares and a list of where they go. All three
 share one byte limit. The receiver puts the picture back together and looks for swimmers on its own.
 
+## Adaptive delivery and new results
+
+[Network evaluation, figures and commands](NETWORK_RESULTS.md) · [Raw measurements](results/network)
+
+In Mission Control choose **Every photo**, enable **Auto budget** and send a few frames. Adjust bandwidth in **Simulate network conditions** to see how the next frame responds. **Preview first** adds an independently decodable fallback to eligible ROI transfers. Both switches start off. The live chart distinguishes acknowledgement from detection and exports the most recent 40 attempts as CSV. Compare gives the whole-frame JPEG the actual ROI payload as its ceiling.
+
+At 10 KB the original 40-photo result replicated, with 126 of 167 small swimmer instances detected versus 102 for matched JPEG and 99 for progressive JPEG. On 23 additional photos, ROI found 37/68 versus 8/68 and 15/68. At 25 KB, matched JPEG led 42 to 40 on those additional photos. Local timed WebRTC trials showed a processing cost for the scout. See the report for the seven paced profiles and separate replay simulations.
+
+![Measured WebRTC results](results/network/timing.png)
+
 ## Try it
 
 1. Open [the Lab](https://sealink-maritime-live.vercel.app/#lab), choose Compare, 25 KB and zero loss. Run the pipeline.
@@ -118,13 +128,17 @@ See [the training pilot](web/README.md#training-pilot) for the separate small CP
 | `web/core/mission.ts` | send chunks and acknowledge frames |
 | `web/tests/benchmark.mjs` | score reconstructions against labels |
 | `results/` | submitted measurements and figures |
+| `web/core/budget.ts` | Feedback from recent deliveries and deadlines |
+| `web/tests/study.mjs` and `trials.mjs` | Matched codec and timed WebRTC studies |
+| `web/tests/replay.mjs` | Deterministic changes in bandwidth and loss |
+| `src/network_report.py` | Check measurements and regenerate tables and graphs |
 | `src/check_results.py` | verify tables from individual rows |
 
 ## Network assumptions
 
 The Python experiment uses 1200-byte packets, 2 frames/s and a 50 ms propagation delay.
 It treats packets as independently decodable, which a plain JPEG does not guarantee.
-The browser uses 12,000-byte application chunks and discards incomplete frames. Its simulated delay
+The browser uses 12,000-byte application chunks. Incomplete layers are discarded. An intact preview can survive a missing detail chunk. Its simulated delay
 and loss are separate from WebRTC transport. Payload sizes exclude network headers and retries.
 Both studies use JPEG frames. They do not measure continuous video codec performance.
 
