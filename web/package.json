@@ -10,9 +10,11 @@
     "check": "tsc --noEmit",
     "study": "node scripts/prepare.mjs && node tests/study.mjs",
     "trials": "node scripts/prepare.mjs && node tests/study.mjs --live",
+    "corpus": "node scripts/prepare.mjs && node tests/study.mjs --corpus",
+    "early": "node scripts/prepare.mjs && node tests/study.mjs --early",
     "replay": "node tests/replay.mjs",
     "benchmark": "node scripts/prepare.mjs && node tests/benchmark.mjs",
-    "test": "node tests/network.mjs && node tests/codec.mjs && node tests/lab.mjs && node tests/smoke.mjs && node tests/pair.mjs"
+    "test": "node tests/network.mjs && node tests/codec.mjs && node tests/lab.mjs && node tests/smoke.mjs && node tests/pair.mjs && node tests/transport.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.92.0",

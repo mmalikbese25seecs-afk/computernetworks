@@ -2,6 +2,8 @@
 
 A classroom demonstration of maritime image transmission. This is an experiment and cannot establish that someone is safe or in distress.
 
+Create a portable archive after a clean build with `python scripts/offline.py` from web. It writes to `runs/SeaLink-offline.zip` at the repository root.
+
 ## Start in the compression Lab
 
 The landing page and Lab use the supplied Frontendh design. The bay and animated walkthrough illustrate the concept. **Open the Lab** runs the trained browser models and the same codec used in Mission control. Choose **Compare**, keep 25 KB and zero loss and run the pipeline. Use **Show priority tiles** to inspect the selected areas. The built-in artwork illustrates the steps. Use the labeled study below the controls to discuss recall.
@@ -9,6 +11,14 @@ The landing page and Lab use the supplied Frontendh design. The bay and animated
 ROI-v3 applies the proposal score with equal weights for uncertainty and relative size. The score controls padding around each full box. The macroblock size is 64 pixels and the background and tile JPEGs use separate quality ladders. The default Lab comparison fits ABR into the actual payload used by ROI-v3, searching JPEG quality at the largest usable scale. Disable matching to compare the original ABR ladder at the same ceiling. In the Lab, a missing 12 KB chunk invalidates the whole frame. The Lab simulates link timing and shares loss draws across methods. Mission control uses WebRTC and simulates losses independently.
 
 The site uses public/index.html for the static experience and /mission/ for Next.js. In Next development, open /index.html. The six scene files and full movie under public/films/ were re-encoded from the supplied MP4s using H.264 CRF 24, a 3500 kbps cap and copied audio. The Git repository includes both ONNX models and all seven films. The smaller in-app source.zip leaves those out. When using that archive, copy public/models/ and public/films/ from the repository. Run node tests/lab.mjs after building to check the new UI.
+
+## Network experiments
+
+After building, run `node tests/serve.mjs --start` and open http://127.0.0.1:4411/network/ on this PC. The local UDP trial uses Python 3.12 (the Windows py launcher or python3) and an encoded sample. On the [hosted dashboard](https://sealink-maritime-live.vercel.app/network/), the fixed-size live experiment runs on server loopback. Only the selected profile goes to the function. The saved report uses aggregate CSVs. See [the transport report](../TRANSPORT.md) for the measured trials, methodology and reproduction steps.
+
+The latest link panel records the selected ICE path and RTT when the browser exposes them. These describe the peer connection. The configured delay and loss are added above that connection. The CSV uses decimal KB for budget, bytes for limit and payload, milliseconds for times, Mbps for rate, and percentages for loss. The sent and received counters are cumulative for the candidate pair. A blank counter is unavailable. App bytes count submitted forward payload and control messages. Error rows with no receipt retain zero placeholders for missing sizes and durations. Held frames are excluded from the attempt denominator. Successful replies include zero detections. The p95 is the nearest-rank 95th percentile of completed replies in the latest 40 records.
+
+Enable Preview first and Scan preview on slow links to request a provisional scan. A short or unknown delivery window skips speculation. Only the final result completes the transfer. If detail is lost, the receiver may reuse the scan of that preview. A preview scan cannot rule out a swimmer. Standalone ABR in Every photo mode skips scouting.
 
 ## Feedback and progressive delivery
 
@@ -100,7 +110,7 @@ Use Node 22+ and run from web/. A fresh Git clone is ready for npm ci. The follo
 
 - Standard export with the original trusted checkpoints uses Python 3.12, torch, torchvision, ultralytics, onnx and onnxruntime. Run `python scripts/export.py`.
 - Lightweight offline conversion for these exact checkpoints uses numpy and `npm install --no-save onnx-proto`, then `python scripts/convert.py`. This reads the trained tensors, folds batch normalization into convolutions, and serializes the fixed YOLOv8 graph.
-- Run `npm ci`, then `npm run dev`. For production use `npm run build`, then `node scripts/stage.mjs` to create the Vercel deployment in ../.release/sealink-maritime-live. This includes the HTTPS pairing function. For local pairing, run `node tests/serve.mjs --start` after building and open http://127.0.0.1:4411. The Next development server supports only Both stations. The optimized model downloads total about 29 MB for both stations, plus about 12 MB of WebAssembly.
+- Run `npm ci`, then `npm run dev`. For production use `npm run build`, then `node scripts/stage.mjs` to create the Vercel deployment in ../.release/sealink-maritime-live. This includes the HTTPS pairing function and the Python UDP demo with a fixed sample and loopback endpoints. For local pairing, run `node tests/serve.mjs --start` after building and open http://127.0.0.1:4411. The Next development server supports only Both stations. The optimized model downloads total about 29 MB for both stations, plus about 12 MB of WebAssembly.
 - Run `node tests/smoke.mjs` after building on Windows with Edge. The smoke test uses public/art/sample.webp or a local image specified with PHOTO. The sample is only a software check. Use original unannotated images for evaluation.
 
 ## License

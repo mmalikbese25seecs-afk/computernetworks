@@ -1,6 +1,16 @@
 # Victim-Recall-Aware Adaptive Video Streaming for Maritime UAV Search and Rescue
 EE-353 Computer Networks, BESE-16-B. Muhammad Ali Hassan (541905), Muhammad Salman Ali Malik (552795).
 
+## Networking experiments
+
+[Transport report and reproduction steps](TRANSPORT.md) · [Measured trials](results/transport) · [Network experiments](http://127.0.0.1:4411/network/)
+
+This local build adds a UDP experiment with a finite bidirectional queue, independent and burst loss, parity, selective repeat and pacing. The saved study covers 16,000 transfers. The separate WebRTC station now tracks ICE round-trip time and the actual comparison ceiling. It can scan previews on slow links. [Open the network experiments online](https://sealink-maritime-live.vercel.app/network/). The live UDP trial runs on server loopback there. It measures the configured test link on the server, separate from your internet connection.
+
+For the offline package, extract the ZIP and double-click **Start SeaLink.cmd** on Windows with Node 22+ and Python 3.12 installed. From a source checkout, build the web app using the commands below first. Launching the local server needs no Kaggle account or model downloads. Use **Both stations** for a local presentation.
+
+A reproducible demo starts at [Network experiments](http://127.0.0.1:4411/network/). Select **Queue overflow** and **Run UDP trial**. Compare completed frames, deadline arrivals and traffic. Then change to **Clear** to demonstrate when pacing costs time. Switch to Mission Control to demonstrate browser inference separately.
+
 ## What it does
 A drone sends frames over a weak link to a ground station running YOLOv8. We keep tiles with possible swimmers
 in high quality and compress the rest, and compare this with content-blind adaptive bitrate (ABR).
@@ -43,6 +53,8 @@ sample image and films. No training, Kaggle login or notebook is needed for the 
 
 ```powershell
 python src/check_results.py
+python src/test_transport.py
+python src/transport_report.py --input results/transport --check
 node results/paired_check.mjs
 cd web
 npm ci

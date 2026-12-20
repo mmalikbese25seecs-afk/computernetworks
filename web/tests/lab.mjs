@@ -26,6 +26,7 @@ try{
   await capture('home')
   await page.locator('#watchRescue').click()
   await page.waitForFunction(()=>document.getElementById('movie').readyState>=2)
+  await page.mouse.move(505,340)
   await page.locator('#closeFilm').click()
   await page.locator('#enterBay').click()
   await page.locator('#leaveBay').click()
