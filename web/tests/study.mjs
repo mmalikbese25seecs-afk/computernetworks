@@ -9,7 +9,9 @@ import sharp from 'sharp'
 import {score} from './score.mjs'
 
 const data=process.env.DATA_DIR||'../data'
-const output='../runs/network'
+const generating=process.argv.includes('--corpus')
+const early=process.argv.includes('--early')
+const output=generating||early?'../runs/transport':'../runs/network'
 mkdirSync(output,{recursive:true})
 const routes=new Map([['/',['text/html','<!doctype html><title>SeaLink study</title>']]])
 for(const module of ['codec','detect','budget','mission','link']){
@@ -18,6 +20,13 @@ for(const module of ['codec','detect','budget','mission','link']){
 }
 for(const file of ['detect.js','models/scout.onnx','models/receiver.onnx',...readdirSync('public/runtime').map(f=>'runtime/'+f)]){
   routes.set('/'+file,[file.endsWith('.wasm')?'application/wasm':file.endsWith('.onnx')?'application/octet-stream':'text/javascript',readFileSync('public/'+file)])
+}
+// Keep low-score predictions only in the offline AP study. Production stays at 0.25.
+if(generating){
+  const entry=routes.get('/detect.js')
+  const source=entry[1].toString()
+  assert.ok(source.includes("role==='scout' ? .10 : .25"))
+  entry[1]=source.replace("role==='scout' ? .10 : .25","role==='scout' ? .10 : .01")
 }
 const server=createServer((req,res)=>{
   const item=routes.get(req.url.split('?')[0])
@@ -81,7 +90,13 @@ try{
     await detector.detect('scout',warm)
     await detector.detect('receiver',warm)
   })
-  if(process.argv.includes('--live')){
+  if(early){
+    const {earlyStudy}=await import('./early.mjs')
+    await earlyStudy({page,main,data,routes,writer,labels,score})
+  }else if(generating){
+    const {corpus}=await import('./corpus.mjs')
+    await corpus({page,main,data,routes,labels,score,output})
+  }else if(process.argv.includes('--live')){
     const {live}=await import('./trials.mjs')
     await live({page,main,data,routes,writer,labels,score})
   }else{
