@@ -4,7 +4,9 @@ import {Activity, ArrowRight, BookOpen, Camera, Check, CircleAlert, Copy, Drone,
 import {detect,preload,type Box} from '../core/detect'
 import {snapshot,type Method} from '../core/codec'
 import {local,pair, type Message, type Wire} from '../core/link'
-import {prepare,receiver,sender,pause,type Result,type Settings} from '../core/mission'
+import {controller} from '../core/budget'
+import {Telemetry,type Sample} from './Telemetry'
+import {payloadSize,prepare,receiver,sender,pause,type Result,type Settings} from '../core/mission'
 import {Standby, Aircraft, Chart, Preview, Research, ResultView, kb, percent} from './visuals'
 import {Controls} from './controls'
 
@@ -48,7 +50,7 @@ export default function Home(){
       {help&&<aside className="help panel">
         <button aria-label="Close guide" onClick={()=>setHelp(false)}><X/></button>
         <div><b>01 / Detect</b><p>Choose a drone photo. The scout looks for swimmers. Deep scan tries a second scale for closer shots.</p></div>
-        <div><b>02 / Encode</b><p>ROI-v3 gives smaller, less certain detections extra context. ABR gives the whole frame one JPEG quality. Compare sends both at the same budget.</p></div>
+        <div><b>02 / Encode</b><p>ROI-v3 gives smaller, less certain detections extra context. ABR gives the whole frame one JPEG quality. Compare limits ABR to the total bytes used by ROI-v3.</p></div>
         <div><b>03 / Verify</b><p>The receiver scans the reconstructed photo. Tap the grid to see priority tiles in gold. Detections can include false positives.</p></div>
       </aside>}
       {mounted&&<Station key={mode+join} mode={mode} join={join} connect={setJoin}/>}
@@ -61,8 +63,12 @@ export default function Home(){
 function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string)=>void}){
   const drone=mode!=='receiver', ground=mode!=='sender'
   const [settings,setSettings]=useState(initial)
+  const adaptive=useRef(controller())
+  const [series,setSeries]=useState<Sample[]>([])
+
   const [code,setCode]=useState(join)
   const [retry,setRetry]=useState(0)
+  useEffect(()=>{adaptive.current=controller();setSeries([])},[retry,settings.auto])
   const [qr,setQr]=useState('')
   const [copied,setCopied]=useState(false)
   const [link,setLink]=useState('Connecting')
@@ -171,7 +177,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
   useEffect(()=>()=>{if(movie) URL.revokeObjectURL(movie)},[movie])
 
   // Only one frame can be in flight. A slow receiver never builds up a queue.
-  async function run(photo:HTMLCanvasElement,original=0,previous?:Box[],manual=false){
+  async function run(photo:HTMLCanvasElement,original=0,previous?:Box[],manual=false,captured=performance.now()){
     if(lock.current) return
     lock.current=true
     setSizes([])
@@ -203,15 +209,32 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
       const methods = settings.method==='Compare' ? ['ROI-v3','ABR'] as const : [settings.method] as const
       const reports=[]
       const comparison=methods.length===2 ? serial.current+1 : 0
+      const chosen=settings.auto?adaptive.current.next():settings.budget
+      const config={...settings,budget:chosen}
+      let matched:number|undefined
       for (const method of methods){
+        const encoding=performance.now()
         setBusy('Encoding '+method)
-        const frame=await prepare(photo,boxes,settings,method,++serial.current,comparison)
-        if(original) setSizes(prev=>[...prev,{method,bytes:frame.bytes.byteLength}])
+        const frame=await prepare(photo,boxes,config,method,++serial.current,comparison,matched)
+        const encMs=Math.round(performance.now()-encoding)
+        const bytes=payloadSize(frame)
+        if(comparison&&method==='ROI-v3') matched=bytes
+        if(original) setSizes(prev=>[...prev,{method,bytes}])
         if(!tx.current) throw Error('Reconnect before sending.')
         setBusy('Sending '+method)
-        const {packets,dropped}=await tx.current.send(frame,settings)
-        setCounts(c=>({sent:c.sent+1,bytes:c.bytes+frame.bytes.byteLength,drops:c.drops+dropped,packets:c.packets+packets}))
-        reports.push(method+' · '+(dropped?'frame dropped':kb(frame.bytes.byteLength)))
+        const stats=await tx.current.send(frame,config)
+        const totalMs=Math.round(performance.now()-(matched!==undefined&&method==='ABR'?encoding:captured))
+        const scoutMs=previous||(comparison&&method==='ABR')?0:ms
+        const {packets,dropped,failed,fallback}=stats
+        const row={method,budget:chosen,bytes,scoutMs,encMs,...stats,totalMs}
+        setSeries(prev=>[...prev.slice(-39),row])
+        if(settings.auto&&(!comparison||method==='ROI-v3')){
+          const next=adaptive.current.observe(row)
+          log('Auto · next '+next.budget+' KB · '+next.rate.toFixed(2)+' Mbps · '+(100*next.loss).toFixed(1)+'% recent chunk loss')
+        }
+        log(method+' · '+totalMs+' ms to '+(failed?'drop':'result')+' · '+encMs+' ms encoding')
+        setCounts(c=>({sent:c.sent+1,bytes:c.bytes+bytes,drops:c.drops+dropped,packets:c.packets+packets}))
+        reports.push(method+' · '+(failed?'frame dropped':fallback?'preview only':kb(bytes)))
         if(dropped) log(dropped+' of '+packets+' chunks lost')
       }
       setSummary(reports.join('  /  '))
@@ -228,10 +251,11 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
     }
     setMovie('')
     try {
+      const captured=performance.now()
       const bitmap=await createImageBitmap(f)
       const photo=snapshot(bitmap)
       bitmap.close()
-      await run(photo,f.size)
+      await run(photo,f.size,undefined,false,captured)
     } catch {fail('Choose a browser-readable JPG, PNG, WebP or video.')}
   }
   async function stream(){
@@ -243,7 +267,8 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
     try {
       await player.play()
       while(running.current&&!player.ended&&!player.paused){
-        await run(snapshot(player))
+        const captured=performance.now()
+        await run(snapshot(player),0,undefined,false,captured)
         await pause(120)
       }
     } catch(e){fail(e)}
@@ -294,7 +319,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
           {!movie&&!source&&<div className="hint"><FileImage/> {settings.events?'Auto-send on detection':'Auto-send every photo'}</div>}
           {(source||movie)&&<button disabled={blocked} onClick={()=>file.current?.click()}><Upload/>Replace</button>}
           {!movie&&<label htmlFor="camera" className="btn"><Camera/>Camera</label>}
-          {movie&&<><button disabled={blocked} onClick={()=>{try{void run(snapshot(video.current!))}catch(e){fail(e)}}}>Scan frame</button>
+          {movie&&<><button disabled={blocked} onClick={()=>{try{const captured=performance.now();void run(snapshot(video.current!),0,undefined,false,captured)}catch(e){fail(e)}}}>Scan frame</button>
             <button onClick={stream}>{streaming?<Square/>:<Video/>}{streaming?'Stop':'Sample video'}</button></>}
           {source&&!movie&&<button className="clear" aria-label="Clear photo" title="Clear photo" disabled={blocked} onClick={reset}><X/></button>}
           {source&&!movie&&<button disabled={!ready||blocked} className="primary" onClick={()=>run(source.photo,source.original,source.ms?source.boxes:undefined,true)}><Send/>Send photo</button>}
@@ -315,16 +340,17 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
       </section>)}
       {ground&&!compare&&<section className="panel station">
         <header><RadioTower/> Ground station <em>YOLOv8s</em></header>
-        {preview ? <><Preview frame={preview} boxes={[]} caption="Received · checking for swimmers"/><div className="actionbar"><LoaderCircle className="spin"/>{model.endsWith('ready')?'Running detector':'Waiting for receiver model'}</div></> : !results.length ? <><Standby/><div className="actionbar"><div className="hint"><Radio/> {ready?'Listening for frames':'Awaiting connection'}</div></div></> :
+        {preview ? <><Preview frame={preview} boxes={[]} caption="Receiving · awaiting result"/><div className="actionbar"><LoaderCircle className="spin"/>{model.endsWith('ready')?'Running detector':'Waiting for receiver model'}</div></> : !results.length ? <><Standby/><div className="actionbar"><div className="hint"><Radio/> {ready?'Listening for frames':'Awaiting connection'}</div></div></> :
           results.map(r=><ResultView result={r} key={r.header.id}/>)}
       </section>}
     </div>
     {compare&&<div className="comparison panel"><ArrowRightLeft/>
-        <strong>Same frame · {sorted[0].header.budget/1000} KB each</strong>
+        <strong>Same frame · matched ABR limit</strong>
         {sorted.map(r=><span key={r.header.id}>{r.header.method} <b>{r.boxes.length} detected</b> · {kb(r.bytes)}</span>)}
         <small>{sorted[0].header.method} vs ABR · {sizeChange(sorted[0].bytes,sorted[1].bytes)}</small>
     </div>}
     {drone&&<Controls value={settings} onChange={setSettings} disabled={blocked}/>}
+    {drone&&<Telemetry rows={series}/>}
     <section className="panel log"><header><Activity/>Transmission log
       {drone&&<small>{ack?'Last ACK '+ack+' · ':''}{counts.sent} attempted · {kb(counts.bytes)} encoded · {counts.drops}/{counts.packets} chunks lost</small>}</header>
       <div>{notes.map((n,i)=><div key={i}>{n}</div>)}</div>
