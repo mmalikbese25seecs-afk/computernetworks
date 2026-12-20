@@ -76,7 +76,7 @@ const priorityRoi = [[1,65,92,28],[1,48,90,22],[1,35,86,18],[1,24,80,14],
 
 // A rate-matched uniform baseline. Prefer the largest usable resolution, then
 // search JPEG quality at that resolution. Never pad a frame to meet a target.
-export async function uniformFit(photo:HTMLCanvasElement, budget:number, id:number, deep=false):Promise<Frame> {
+export async function uniformFit(photo:HTMLCanvasElement, budget:number, id:number, deep=false, comparison=0):Promise<Frame> {
   const {width,height}=photo
   for (const scale of [1,.75,.5,.375,.25,.125,.0625]){
     const base=scale===1?photo:canvas(width*scale,height*scale)
@@ -85,7 +85,7 @@ export async function uniformFit(photo:HTMLCanvasElement, budget:number, id:numb
     while(lo<=hi){
       const quality:number=best?Math.floor((lo+hi)/2):lo
       const background=await jpeg(base,quality)
-      const header:Header={id,comparison:0,deep,method:'ABR',width,height,budget,
+      const header:Header={id,comparison,deep,method:'ABR',width,height,budget,
         background:background.size,tiles:[],quality,detail:0}
       const payload=new Blob([JSON.stringify(header),'\n',background])
       if(payload.size<=budget){

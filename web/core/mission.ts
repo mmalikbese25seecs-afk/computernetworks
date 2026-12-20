@@ -1,118 +1,166 @@
 import { detect, preload, type Box } from './detect'
-import { encode, decode, type Frame, type Method, type Header } from './codec'
+import { encode, decode, uniformFit, type Frame, type Method, type Header } from './codec'
+import { chunkBytes as chunk } from './budget'
 import type { Wire, Message } from './link'
 
-export type Settings = {method:Method|'Compare', budget:number, delay:number, loss:number, rate:number, events:boolean, deep:boolean}
-export type Result = {picture:HTMLCanvasElement, boxes:Box[], header:Header, bytes:number, ms:number}
+export type Settings = {method:Method|'Compare', budget:number, delay:number, loss:number, rate:number, events:boolean, deep:boolean, auto?:boolean, progressive?:boolean}
+export type Result = {picture:HTMLCanvasElement, boxes:Box[], header:Header, bytes:number, ms:number, fallback?:boolean}
+export type Transfer = Frame & {preview?:ArrayBuffer}
 export const pause = (ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
-const chunk = 12000
+export const payloadSize = (frame:Transfer)=>frame.bytes.byteLength+(frame.preview?.byteLength||0)
 
-// Loss is applied to application chunks before WebRTC. A partial JPEG is discarded.
-export async function transmit(wire:Wire, frame:Frame, settings:Settings) {
-  const {bytes,header} = frame
+// Pace the two layers separately. Loss is injected before the reliable channel.
+export async function transmit(wire:Wire, frame:Transfer, settings:Settings, draw=Math.random) {
+  const {bytes,header,preview} = frame
   const {delay,loss,rate} = settings
   const packets = Math.ceil(bytes.byteLength/chunk)
-  wire.send(JSON.stringify({start:header.id,packets}))
-  const wait = delay + (rate ? 8*bytes.byteLength/(rate*1000) : 0)
-  if (wait>0) await pause(wait)
-  let dropped = 0
-  for (let offset=0; offset<bytes.byteLength; offset+=chunk) {
-    if (Math.random()*100 < loss) dropped++
-    else wire.send(bytes.slice(offset,offset+chunk))
+  let dropped=0
+  function deliver(data:ArrayBuffer){
+    if(draw()*100<loss) dropped++
+    else wire.send(data)
   }
+  if(delay) await pause(delay)
+  if(preview){
+    if(rate) await pause(8*preview.byteLength/(rate*1000))
+    wire.send(JSON.stringify({preview:header.id}))
+    deliver(preview)
+  }
+  wire.send(JSON.stringify({start:header.id,packets,method:header.method}))
+  if(rate) await pause(8*bytes.byteLength/(rate*1000))
+  for(let offset=0;offset<bytes.byteLength;offset+=chunk) deliver(bytes.slice(offset,offset+chunk))
   wire.send('end')
-  return {packets,dropped}
+  return {packets:packets+Number(!!preview),dropped}
 }
 
-export async function prepare(photo:HTMLCanvasElement, boxes:Box[], settings:Settings, method:Method, id:number, comparison:number) {
-  return encode(photo,boxes,method,settings.budget*1000,id,comparison,settings.deep)
+export async function prepare(photo:HTMLCanvasElement, boxes:Box[], settings:Settings, method:Method, id:number, comparison:number, matchBytes?:number):Promise<Transfer> {
+  const budget=settings.budget*1000
+  if(method==='ABR' && matchBytes!==undefined)
+    return uniformFit(photo,Math.min(budget,matchBytes),id,settings.deep,comparison)
+  if(settings.progressive && method!=='ABR' && budget>=10000 && boxes.length){
+    // Keep the preview independent. Neither preview loss nor detail loss invalidates the other layer.
+    const preview=await uniformFit(photo,Math.min(4000,Math.floor(budget*.22)),id,settings.deep,comparison)
+    const main=await encode(photo,boxes,method,budget-preview.bytes.byteLength,id,comparison,settings.deep)
+    if(main.header.tiles.length) return {...main,preview:preview.bytes}
+  }
+  return encode(photo,boxes,method,budget,id,comparison,settings.deep)
 }
 
-// No access to the sender's image, predictions or controls.
+type Layer = Awaited<ReturnType<typeof decode>>
+// A preview can still be decoding when the next ordered message arrives.
 export function receiver(wire:Wire, show:(result:Result)=>void, log:(s:string)=>void, preview:(p:HTMLCanvasElement|null)=>void) {
   let parts:ArrayBuffer[] = []
-  let id=0, expected=0, busy=false
+  let id=0, expected=0, busy=false, previewId=0, waitingForPreview=false
+  let method:Method='ROI-v3', previewSize=0
+  let layer:Promise<Layer|undefined>|undefined
   return async (message:Message)=>{
     if (busy) return
     try {
       if (message instanceof ArrayBuffer) {
-        if (expected && parts.length<expected && message.byteLength<=chunk) parts.push(message)
+        if(waitingForPreview){
+          waitingForPreview=false
+          const key=previewId
+          previewSize=message.byteLength
+          if(message.byteLength<=chunk) layer=decode(message).then(frame=>{
+            if(key!==previewId||key!==frame.header.id||frame.header.method!=='ABR') return
+            if(!busy) preview(frame.picture)
+            log('Preview decoded · frame '+key)
+            return frame
+          }).catch(()=>undefined)
+        } else if(expected && parts.length<expected && message.byteLength<=chunk) parts.push(message)
         return
       }
       if (message!=='end') {
         const info = JSON.parse(message)
+        if(Number.isSafeInteger(info.preview)&&info.preview>0){
+          previewId=info.preview
+          layer=undefined
+          waitingForPreview=true
+          return
+        }
         if (!Number.isSafeInteger(info.start)||!Number.isInteger(info.packets)||info.packets<1||info.packets>50)
           throw Error('Invalid transfer')
+        waitingForPreview=false
         parts=[]
         expected=info.packets
         id=info.start
+        method=info.method==='ROI-v2'?'ROI-v2':'ROI-v3'
+        if(id!==previewId){layer=undefined;previewId=0}
         return
       }
       if (!expected) return
       busy=true
-      if (parts.length!==expected) {
+      const mark=performance.now()
+      const fallback=parts.length!==expected
+      const recovered=fallback ? await layer : undefined
+      if(fallback&&!recovered){
         log('Frame '+id+' dropped · '+(expected-parts.length)+' missing chunks')
         wire.send(JSON.stringify({id,drop:true}))
         return
       }
-      const bytes = await new Blob(parts).arrayBuffer()
-      const {picture,header} = await decode(bytes)
+      const bytes = recovered?undefined:await new Blob(parts).arrayBuffer()
+      const {picture,header}=recovered??await decode(bytes!)
       if (header.id!==id) throw Error('Mismatched frame number')
       preview(picture)
-      wire.send(JSON.stringify({id,ack:true}))
-      log('Frame '+id+' reconstructed · checking for swimmers')
-      // A paired sender can deliver before the receiver finishes downloading
-      // the model. Separate the cold start from inference on the decoded frame.
+      const decodeMs=Math.round(performance.now()-mark)
+      wire.send(JSON.stringify({id,ack:true,decodeMs,fallback}))
+      log('Frame '+id+(fallback?' · detail lost, scanning preview':' reconstructed · checking for swimmers'))
       const waiting = performance.now()
       await preload('receiver')
       const start = performance.now()
       if (start-waiting>=100) log('Receiver model wait · '+Math.round(start-waiting)+' ms')
       const boxes = await detect('receiver',picture,header.deep===true)
       const ms = Math.round(performance.now()-start)
-      show({picture,header,boxes,bytes:bytes.byteLength,ms})
+      show({picture,header:fallback?{...header,method}:header,boxes,bytes:bytes?.byteLength??previewSize,ms,fallback})
       wire.send(JSON.stringify({id,count:boxes.length,ms}))
     } catch (error) {
       log(String(error))
       wire.send(JSON.stringify({id,error:true}))
     } finally {
-      if (busy) { preview(null); busy=false; expected=0; parts=[] }
+      if (busy) {preview(null); busy=false; expected=0; parts=[];layer=undefined;previewId=0}
     }
   }
 }
 
-// Wait for the ground station's result before sending another frame.
+type Receipt={ackMs:number,decodeMs:number,detectMs:number,fallback:boolean,failed:boolean}
 export function sender(wire:Wire, log:(s:string)=>void, status:(s:string)=>void) {
   let timeout:ReturnType<typeof setTimeout>
-  let pending:{id:number, start:number, done:()=>void, fail:(e:Error)=>void} | undefined
+  let pending:{id:number, start:number, receipt:Receipt, done:()=>void, fail:(e:Error)=>void} | undefined
   function reply(message:Message) {
     if (!pending || typeof message!=='string') return
     let answer
     try {answer=JSON.parse(message)} catch {return}
     if (answer.id!==pending.id) return
+    const receipt=pending.receipt
     if (answer.ack) {
       clearTimeout(timeout)
       status('Delivered · awaiting detection')
       timeout=setTimeout(()=>pending?.fail(Error('Delivered, but no detector response. Check the receiver.')),300000)
-      log('Delivery acknowledged in '+Math.round(performance.now()-pending.start)+' ms')
+      receipt.ackMs=Math.round(performance.now()-pending.start)
+      receipt.decodeMs=Number(answer.decodeMs)||0
+      receipt.fallback=!!answer.fallback
+      log('Delivery acknowledged in '+receipt.ackMs+' ms'+(receipt.fallback?' · preview only':''))
       return
     }
     if (answer.error) pending.fail(Error('Ground station could not process the image. Check its log.'))
     else {
-      if (!answer.drop) log('Receiver found '+Number(answer.count)+' swimmer(s) in '+Number(answer.ms)+' ms')
+      receipt.failed=!!answer.drop
+      receipt.detectMs=Number(answer.ms)||0
+      if (!answer.drop) log('Receiver found '+Number(answer.count)+' swimmer(s) in '+receipt.detectMs+' ms')
       pending.done()
     }
     pending=undefined
   }
-  async function send(frame:Frame, settings:Settings) {
+  async function send(frame:Transfer, settings:Settings, draw=Math.random) {
     const {id,method} = frame.header
-    log('Sending #'+id+' · '+method+' · '+(frame.bytes.byteLength/1000).toFixed(1)+' KB')
+    log('Sending #'+id+' · '+method+' · '+(payloadSize(frame)/1000).toFixed(1)+' KB')
+    const receipt:Receipt={ackMs:0,decodeMs:0,detectMs:0,fallback:false,failed:false}
     const complete = new Promise<void>((done,fail)=>{
-      pending={id,start:performance.now(),done,fail}
+      pending={id,start:performance.now(),receipt,done,fail}
     })
     timeout=setTimeout(()=>pending?.fail(Error('No delivery acknowledgement. Reconnect and retry.')),45000)
     try {
-      const [stats]=await Promise.all([transmit(wire,frame,settings),complete])
-      return stats
+      const [stats]=await Promise.all([transmit(wire,frame,settings,draw),complete])
+      return {...stats,...receipt}
     } finally { clearTimeout(timeout); pending=undefined }
   }
   return {send,reply,cancel:()=>pending?.fail(Error('Disconnected'))}
