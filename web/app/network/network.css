@@ -1,0 +1,46 @@
+.net{font-variant-numeric:tabular-nums}
+.net .wrap{max-width:1210px}
+.net nav a,.net footer a{display:flex;align-items:center;gap:5px}
+.net .netIntro{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:36px 0 25px}
+.net .kicker{color:var(--aqua);letter-spacing:.16em;font-size:11px;font-weight:700;margin-bottom:12px}
+.net h1{font-size:clamp(31px,4vw,48px);letter-spacing:-.04em;margin-bottom:12px}
+.net p,.net dt,.net small{color:var(--soft);line-height:1.55}
+.net .stamp{white-space:nowrap;padding-left:24px;border-left:2px solid var(--edge);line-height:1.8}
+.net .stamp svg{color:var(--aqua);vertical-align:middle}
+.net .profiles,.net .pick,.net footer,.net .keys{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.net .profiles button{background:transparent;border-color:var(--edge);padding:10px 18px}
+.net .profiles button[aria-pressed=true]{background:var(--aqua);color:var(--bg)}
+.net .experiment{margin-top:18px;padding:16px 20px}
+.net .trialHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.net .trialHead p,.net .experiment p{font-size:13px;margin-top:5px}
+.net .experiment table{white-space:nowrap}
+.net .experiment th,.net .experiment td{padding:9px}
+.net .trialHead button{background:var(--aqua);color:var(--bg);border:0}
+.netGrid{display:grid;grid-template-columns:1.22fr 1fr;gap:20px;margin:22px 0}
+.netGrid.lower{grid-template-columns:1fr 1.22fr}
+.net .inset{padding:20px}
+.net .keys{font-size:12px;gap:16px;margin:15px 0}
+.net .keys span:before{content:'';display:inline-block;width:9px;height:9px;background:var(--aqua);margin-right:6px;border-radius:2px}
+.net .keys span:nth-child(2):before,.net .track i+i{background:#ffbf68}
+.net .keys span:last-child:before,.net .track{background:#654051}
+.net button.delivery{display:block;width:100%;margin:5px 0;border:1px solid transparent;text-align:left;white-space:normal;background:transparent;padding:8px 11px}
+.net .delivery:is(:hover,[aria-pressed=true]){background:var(--well);border-color:var(--edge)}
+.net .delivery[aria-pressed=true]{border-color:var(--aqua)}
+.net .delivery>span{display:flex;justify-content:space-between;gap:0;flex-wrap:wrap}
+.net .delivery .track{height:10px;margin:7px 0;border-radius:3px;justify-content:start;overflow:hidden;flex-wrap:nowrap}
+.net .delivery small{font-weight:400;font-size:12px}
+.net .track i{background:var(--aqua)}
+.net .heroMetric{color:var(--aqua);font-size:47px;line-height:1.2;letter-spacing:-.04em}
+.net .heroMetric small{font-size:23px}
+.net dl{margin:18px 0}
+.net dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.net dd{font-weight:600;margin:0;text-align:right}
+.net aside{border-left:3px solid var(--aqua);background:#59e3cb0c;padding:16px 20px}
+.net details{margin:16px 0 28px}
+.net details p{margin-top:12px;max-width:88ch}
+.net select{padding:7px}
+.net .metrics{margin:22px 0}
+.net table{min-width:380px;width:100%}
+.net footer{justify-content:start;gap:18px;padding-bottom:45px}
+@media(max-width:850px){.netGrid,.netGrid.lower{grid-template-columns:1fr}.net .stamp{display:none}}
+@media(max-width:540px){.net .profiles button{padding:8px;font-size:12px}.net .inset{padding:12px}.net .netIntro{margin:22px 0}.net .keys{gap:9px}.net .delivery strong{font-size:12px}.net footer{gap:12px}}
