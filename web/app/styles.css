@@ -318,3 +318,9 @@ button.primary{background:#62ecd2;padding-inline:17px}
 .telemetry p,.timing{font-size:12px;color:var(--soft)}
 .timing b{display:block;color:var(--ink);font-size:clamp(15px,3vw,22px);padding:4px 0}
 .telemetry p{margin:4px 18px;line-height:1.5}
+.pathstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 18px 6px;font-size:12px}
+.pathstats>div{background:var(--well);padding:12px;border-radius:9px;color:var(--soft)}
+.pathstats b{display:block;color:var(--ink);font-size:15px;overflow-wrap:anywhere;margin-top:4px;font-variant-numeric:tabular-nums}
+.early-note{color:var(--soft);margin:6px 20px 12px;font-size:13px}
+.status .netlink{margin-left:auto;font-weight:600}
+@media(max-width:680px){.pathstats{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px}.status .netlink{margin-left:0}}

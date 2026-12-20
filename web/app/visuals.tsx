@@ -164,9 +164,10 @@ export function Research({close}:{close:()=>void}){
   return <div className="modal" onClick={close}><article className="paper panel" role="dialog" aria-label="Saved research" onClick={e=>e.stopPropagation()}>
     <header><History/> Saved research <button onClick={close} aria-label="Close research"><X/></button></header>
     <div className="copy">
+    <a href="/network/">Explore UDP recovery, WebRTC preview timing and detection quality ↗</a>
     <Benchmark/>
     <h2>Network trials and additional videos</h2>
-    <p>At 10 KB, ROI-v3 found 37 of 68 swimmer instances from four additional videos. Matched JPEG found 8 and progressive JPEG found 15. At 25 KB, matched JPEG led by two detections. The same person can appear in many frames.</p>
+    <p>At 10 KB, ROI-v3 found 37 of 68 swimmer instances from four additional videos. Matched JPEG found 8 and progressive JPEG found 15. At 25 KB, matched JPEG led by two detections. One video accounts for the net gain at 10 KB. Without that video the comparison is 3 of 26 versus 4 of 26. The same person can appear in many frames.</p>
     <img src="/research/codec_comparison.png" alt="Recall for SeaLink and two uniform JPEG methods across the original and additional samples"/>
     <p>Local WebRTC carried real frames. The sender added the selected delay and paced delivery. Result time includes the scout for ROI, encoding, transmission, decoding, inference and the reply. A delivery acknowledgement arrives before inference finishes.</p>
     <img src="/research/timing.png" alt="Median result time and recall by 1.5 seconds for seven paced link profiles"/>

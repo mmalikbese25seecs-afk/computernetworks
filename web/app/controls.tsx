@@ -29,7 +29,9 @@ export function Controls({value:v,onChange,disabled}:{value:Settings,onChange:(s
     <div className="options">
       <label><input id="automatic" type="checkbox" checked={!!v.auto} onChange={e=>set({auto:e.target.checked})}/> Auto budget · 10–60 KB</label>
       <label><input id="progressive" type="checkbox" checked={!!v.progressive} onChange={e=>set({progressive:e.target.checked})}/> Preview first · tiled frames from 10 KB</label>
+      {v.progressive&&v.method!=='ABR'&&<label><input id="early" type="checkbox" checked={!!v.early} onChange={e=>set({early:e.target.checked})}/> Scan preview on slow links</label>}
     </div>
+    {v.progressive&&v.early&&v.method!=='ABR'&&<p className="early-note">Preview detections are provisional. The scan is skipped when the remaining transfer looks too short or the rate is unknown.</p>}
     <div className="advice"><Info/>{v.method==='Compare'?'ABR fits within the bytes used by ROI-v3, including any preview.':v.method==='ROI-v3'?'ROI-v3 prioritizes context around small and uncertain swimmer candidates.':v.method==='ROI-v2'?'ROI-v2 keeps more detail around likely swimmers and compresses the background.':'ABR adjusts JPEG quality for the entire photo to fit the frame budget.'}
     {v.deep?' Deep scan checks a second scale and takes longer.':''}</div>
     <details><summary><Radio/>Simulate network conditions <ChevronDown/><span>{v.rate?v.rate+' Mbps':'No cap'} · {v.delay} ms · {v.loss}% loss</span></summary>

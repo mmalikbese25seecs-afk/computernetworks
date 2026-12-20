@@ -4,7 +4,7 @@ import {Activity, ArrowRight, BookOpen, Camera, Check, CircleAlert, Copy, Drone,
 import {detect,preload,type Box} from '../core/detect'
 import {snapshot,type Method} from '../core/codec'
 import {local,pair, type Message, type Wire} from '../core/link'
-import {controller} from '../core/budget'
+import {controller,canScanEarly} from '../core/budget'
 import {Telemetry,type Sample} from './Telemetry'
 import {payloadSize,prepare,receiver,sender,pause,type Result,type Settings} from '../core/mission'
 import {Standby, Aircraft, Chart, Preview, Research, ResultView, kb, percent} from './visuals'
@@ -182,52 +182,82 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
     lock.current=true
     setSizes([])
     setError('')
+    const chosen=settings.auto?adaptive.current.next():settings.budget
+    const config={...settings,budget:chosen}
+    let attempt:Sample['method']=settings.method==='Compare'?'ROI-v3':settings.method
+    let frameId=0, limit=chosen*1000, began=captured
+    let phase='scout'
+    const record=(sample:Sample)=>setSeries(prev=>[...prev.slice(-39),sample])
+    function skipped(reason:string,held=false){
+      record({id:frameId,method:attempt,budget:chosen,limit,bytes:0,scoutMs:0,encMs:0,ackMs:0,
+        decodeMs:0,detectMs:0,totalMs:Math.round(performance.now()-began),failed:true,fallback:false,
+        dropped:0,packets:0,appBytes:0,earlyMs:0,earlyCount:0,held,reason,clock:'capture',rate:config.rate,
+        delay:config.delay,loss:config.loss,route:'',rttMs:null,auto:!!settings.auto,preview:false,reused:false,earlyScan:false})
+    }
     try{
       if(previous && settings.deep!==source?.deep) previous=undefined
       setBusy('Scanning photo')
       setSummary('Scanning for swimmers…')
       if(mode==='local') setResults([])
+      const needScout=settings.method!=='ABR'||settings.events
+      if(!needScout) previous=undefined
       if(!previous) {
         setSource({photo,boxes:[],ms:0,original,deep:settings.deep})
-        if(!model.endsWith('ready')) {
+        if(needScout&&!model.endsWith('ready')) {
           setBusy('Loading scout')
           await preload('scout')
           setBusy('Scanning photo')
         }
       }
       const start=performance.now()
-      const boxes=previous??await detect('scout',photo,settings.deep)
-      const ms=previous ? source!.ms : Math.round(performance.now()-start)
+      const boxes=needScout?(previous??await detect('scout',photo,settings.deep)):[]
+      const ms=needScout?(previous ? source!.ms : Math.round(performance.now()-start)):0
       setSource({photo,boxes,ms,original,deep:settings.deep})
-      log('Scout found '+boxes.length+' swimmer(s) · '+ms+' ms'+(previous?' (reused)':''))
+      if(needScout) log('Scout found '+boxes.length+' swimmer(s) · '+ms+' ms'+(previous?' (reused)':''))
       if(!manual && settings.events && !boxes.length) {
         setSummary('No swimmer detected · held at sender. The scout can miss swimmers. Use Send photo to verify.')
+        skipped('no scout detection',true)
         log('Photo held by detection rule')
         return
       }
-      if(!tx.current || !ready){setSummary('Connect, then press Send photo');return}
+      if(!tx.current || !ready){skipped('not connected',true);setSummary('Connect, then press Send photo');return}
       const methods = settings.method==='Compare' ? ['ROI-v3','ABR'] as const : [settings.method] as const
       const reports=[]
       const comparison=methods.length===2 ? serial.current+1 : 0
-      const chosen=settings.auto?adaptive.current.next():settings.budget
-      const config={...settings,budget:chosen}
       let matched:number|undefined
       for (const method of methods){
+        attempt=method
+        frameId=++serial.current
+        limit=matched??chosen*1000
+        phase='encode'
         const encoding=performance.now()
+        began=matched!==undefined&&method==='ABR'?encoding:captured
         setBusy('Encoding '+method)
-        const frame=await prepare(photo,boxes,config,method,++serial.current,comparison,matched)
+        const frame=await prepare(photo,boxes,config,method,frameId,comparison,matched)
         const encMs=Math.round(performance.now()-encoding)
         const bytes=payloadSize(frame)
         if(comparison&&method==='ROI-v3') matched=bytes
         if(original) setSizes(prev=>[...prev,{method,bytes}])
         if(!tx.current) throw Error('Reconnect before sending.')
         setBusy('Sending '+method)
-        const stats=await tx.current.send(frame,config)
-        const totalMs=Math.round(performance.now()-(matched!==undefined&&method==='ABR'?encoding:captured))
+        phase='transfer'
+        const channel:ReturnType<typeof sender>=tx.current
+        const last=series.filter(r=>!r.held&&!r.failed&&!r.dropped).at(-1)
+        const early=!!(frame.preview&&config.early&&canScanEarly(frame.bytes.byteLength,config.rate,last))
+        if(frame.preview&&config.early&&!early) log('Preview scan skipped · short or unknown delivery window')
+        const stats=await channel.send(frame,{...config,early})
+        const totalMs=Math.round(performance.now()-began)
+        const path=await channel.stats?.()
+        if(channel!==tx.current) return
         const scoutMs=previous||(comparison&&method==='ABR')?0:ms
         const {packets,dropped,failed,fallback}=stats
-        const row={method,budget:chosen,bytes,scoutMs,encMs,...stats,totalMs}
-        setSeries(prev=>[...prev.slice(-39),row])
+        const row:Sample={method,budget:chosen,limit,id:frameId,bytes,scoutMs,encMs,...stats,totalMs,
+          held:false,reason:failed?'missing chunks':fallback?'preview only':'complete',
+          clock:comparison&&method==='ABR'?'encoding':manual?'resend':'capture',
+          rate:config.rate,delay:config.delay,loss:config.loss,route:path?.route??'',rttMs:path?.rttMs??null,
+          auto:!!settings.auto,preview:!!frame.preview,earlyScan:early,reused:!!previous&&method!=='ABR',
+          sent:path?.sent,received:path?.received}
+        record(row)
         if(settings.auto&&(!comparison||method==='ROI-v3')){
           const next=adaptive.current.observe(row)
           log('Auto · next '+next.budget+' KB · '+next.rate.toFixed(2)+' Mbps · '+(100*next.loss).toFixed(1)+'% recent chunk loss')
@@ -238,7 +268,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
         if(dropped) log(dropped+' of '+packets+' chunks lost')
       }
       setSummary(reports.join('  /  '))
-    }catch(e){fail(e);setSummary('Transfer incomplete');running.current=false}
+    }catch(e){skipped(phase+' error');fail(e);setSummary('Transfer incomplete');running.current=false}
     finally{setBusy('');lock.current=false}
   }
 
@@ -288,6 +318,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
       <div><i className={ready?'on':''}/>{mode==='local'?'Local WebRTC':'WebRTC'} · {link}</div>
       <button disabled={model!=='Retry models'} onClick={()=>{setError('');reload(modelRetry+1)}}>
         {model==='Loading models'?<LoaderCircle className="spin"/>:model==='Retry models'?<CircleAlert/>:<Check/>}{model}{model==='Loading models'&&loaded>0?' · '+loaded.toFixed(1)+' MB':''}</button>
+      <a className="netlink" href="/network/">Network experiments ↗</a>
       {busy&&<span className="job"><LoaderCircle className="spin"/>{busy}</span>}
       {link==='Disconnected'&&<button onClick={()=>{setError('');setLink('Connecting');setQr('');setCopied(false);setRetry(retry+1)}}>Reconnect</button>}
     </div>
