@@ -8,8 +8,11 @@
     "build": "node scripts/prepare.mjs && next build --webpack",
     "predev": "node scripts/prepare.mjs",
     "check": "tsc --noEmit",
+    "study": "node scripts/prepare.mjs && node tests/study.mjs",
+    "trials": "node scripts/prepare.mjs && node tests/study.mjs --live",
+    "replay": "node tests/replay.mjs",
     "benchmark": "node scripts/prepare.mjs && node tests/benchmark.mjs",
-    "test": "node tests/codec.mjs && node tests/lab.mjs && node tests/smoke.mjs && node tests/pair.mjs"
+    "test": "node tests/network.mjs && node tests/codec.mjs && node tests/lab.mjs && node tests/smoke.mjs && node tests/pair.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.92.0",
@@ -25,6 +28,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "fflate": "^0.8.4",
+    "sharp": "0.35.6",
     "playwright-core": "^1.66.0",
     "typescript": "^5.9.3"
   }

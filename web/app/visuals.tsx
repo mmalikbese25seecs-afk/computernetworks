@@ -110,7 +110,7 @@ export function Preview({frame,boxes,caption,tiles=[]}:{frame:HTMLCanvasElement,
 
 export function ResultView({result:r}:{result:Result}) {
   return <div className="result">
-    <Preview frame={r.picture} boxes={r.boxes} tiles={r.header.tiles} caption={'#'+r.header.id+' · '+r.header.method+' · '+kb(r.bytes)}/>
+    <Preview frame={r.picture} boxes={r.boxes} tiles={r.header.tiles} caption={(r.fallback?'Preview only · ':'')+'#'+r.header.id+' · '+r.header.method+' · '+kb(r.bytes)}/>
     <div className={'alert '+(r.boxes.length?'found':'')}>
       <LifeBuoy/>
       <div><strong>{r.boxes.length ? 'Swimmer alert · '+r.boxes.length+' detected' : 'No swimmer detected'}</strong>
@@ -165,6 +165,15 @@ export function Research({close}:{close:()=>void}){
     <header><History/> Saved research <button onClick={close} aria-label="Close research"><X/></button></header>
     <div className="copy">
     <Benchmark/>
+    <h2>Network trials and additional videos</h2>
+    <p>At 10 KB, ROI-v3 found 37 of 68 swimmer instances from four additional videos. Matched JPEG found 8 and progressive JPEG found 15. At 25 KB, matched JPEG led by two detections. The same person can appear in many frames.</p>
+    <img src="/research/codec_comparison.png" alt="Recall for SeaLink and two uniform JPEG methods across the original and additional samples"/>
+    <p>Local WebRTC carried real frames. The sender added the selected delay and paced delivery. Result time includes the scout for ROI, encoding, transmission, decoding, inference and the reply. A delivery acknowledgement arrives before inference finishes.</p>
+    <img src="/research/timing.png" alt="Median result time and recall by 1.5 seconds for seven paced link profiles"/>
+    <p>Auto budget responds to delivery feedback. These simulations reuse measured frame sizes and detections. Random loss omits application chunks before WebRTC.</p>
+    <img src="/research/adaptation.png" alt="Selected budgets as bandwidth falls and recovers"/>
+    <img src="/research/loss_curve.png" alt="Expected small-swimmer recall versus independent chunk loss"/>
+    <p><a href="/research/codec_summary.csv" download>Detector results</a> · <a href="/research/live_summary.csv" download>Timed trials</a> · <a href="/research/replay_summary.csv" download>Simulated links</a></p>
     <h2>Detector training pilot</h2>
     <p>We fine-tuned both detectors on 80 SeaDronesSee photos, selected checkpoints on 16 more and evaluated on a separate sample of 40 images containing 196 labeled swimmers. Each photo was also tested at JPEG quality 30.</p>
     <table><thead><tr><th>Receiver</th><th>Recall</th><th>Precision</th></tr></thead>

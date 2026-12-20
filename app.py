@@ -59,12 +59,12 @@ with st.sidebar:
     st.header("Project guide")
     section = st.radio(
         "Explore",
-        ["Overview", "Compare methods", "Choose a bandwidth", "Network conditions", "Browser results", "How to demo"],
+        ["Overview", "Compare methods", "Choose a bandwidth", "Network conditions", "Browser results", "Adaptive delivery", "How to demo"],
         label_visibility="collapsed",
     )
     st.divider()
     st.caption("EE-353 Computer Networks · Stage 3 experiments")
-    st.caption("The Python study uses 150 frames. The browser study uses 40 labelled photos.")
+    st.caption("The Python study uses 150 frames. Browser studies use 40 pilot photos and 23 additional photos.")
     st.markdown("[Open the live Lab](https://sealink-maritime-live.vercel.app/#lab)")
 
 if section == "Overview":
@@ -91,6 +91,22 @@ if section == "Overview":
             "- **ROI:** region of interest; tiles around possible victims receive more detail.\n"
             "- **Frames over budget:** encoded frames whose size exceeded the link budget."
         )
+
+elif section == "Adaptive delivery":
+    st.markdown("### When does the ground station get a result?")
+    st.caption("Local WebRTC with added delay and pacing. Detection requires more time than delivery.")
+    show_chart("network/timing.png", "Eight paired photos under each link profile. The clock stops when the sender gets the result.")
+    st.dataframe(read_csv("network/live_summary.csv"), hide_index=True, width="stretch")
+    st.markdown("### Matched compression")
+    show_chart("network/codec_comparison.png", "The extra set covers four source videos absent from the browser pilot.")
+    st.dataframe(read_csv("network/codec_summary.csv"), hide_index=True, width="stretch")
+    st.markdown("### Simulated budgets and loss")
+    show_chart("network/adaptation.png", "Illustrative seeded replay of a link change after 20 frames.")
+    show_chart("network/loss_curve.png", "Independent 12 KB application chunks with preview disabled.")
+    replay = read_csv("network/replay_summary.csv")
+    if not replay.empty:
+        profile = st.selectbox("Simulated link", replay["profile"].unique())
+        st.dataframe(replay[replay["profile"] == profile], hide_index=True, width="stretch")
 
 elif section == "Compare methods":
     st.markdown("### Results across the bandwidth traces")

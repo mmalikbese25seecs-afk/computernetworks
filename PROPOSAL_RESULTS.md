@@ -4,6 +4,8 @@
 
 [Open the Lab](https://sealink-maritime-live.vercel.app/#lab) · [Open Mission control](https://sealink-maritime-live.vercel.app/mission/) · [Download the aggregate results](https://sealink-maritime-live.vercel.app/research/proposal_val_fast.csv)
 
+The [follow-up study](NETWORK_RESULTS.md) tests automatic budgets, progressive JPEG, additional source videos, preview recovery and time to result. The tables below retain the original compression experiment for comparison.
+
 ## What the proposal asked
 
 Sections 1–3 and the literature comparison ask whether allocating more bits to likely swimmers improves small-person recall at comparable bitrate under weak network conditions. The proposal sets no numerical compression target. The test therefore compares actual bytes per frame and recall. For the same frame cadence, the ratio of mean frame sizes equals the ratio of application bitrates.
@@ -73,4 +75,4 @@ With independent 10% application-chunk loss, a complete frame arrives with proba
 
 Run the proposal and control commands in [the web guide](web/README.md#browser-validation) and then `python src/check_results.py runs/browser` from the project root. To check the saved results, run `python src/check_results.py` and `node results/paired_check.mjs`. Inspect [aggregate metrics](results/proposal_val_fast.csv) and [per-photo measurements](results/proposal_val_fast_frames.csv). Tests used Edge 159.0.4402.55 and the local browser ONNX models. The test JPEGs already had a maximum edge of 1280 pixels. The 1920-pixel live limit did not reduce their dimensions.
 
-The strongest follow-up is a new evaluation split by flight. Include glare, crowds and open water. Next, test adaptive budget selection between 10 and 25 KB using observed loss. Keep fixed padding as a control and measure the time and energy the scout consumes on an actual drone. Measure real link throughput, including headers and retries.
+The follow-up adds separate source videos, negative photos, crowds, synthetic glare and budget selection from 10 to 60 KB. A fully flight-disjoint field evaluation remains open. Keep fixed padding as a control and measure the time and energy the scout consumes on an actual drone. Measure real link throughput, including headers and retries.
