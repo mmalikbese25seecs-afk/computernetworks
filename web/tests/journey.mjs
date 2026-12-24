@@ -12,7 +12,8 @@ const browser=await chromium.launch({channel:process.env.CHANNEL||'msedge'})
 const page=await browser.newPage({viewport:{width:375,height:812},reducedMotion:'reduce'})
 const errors=[]
 page.on('pageerror',e=>errors.push(e.message))
-page.setDefaultTimeout(120000)
+// An uncached public run transfers about 41 MB before the first inference.
+page.setDefaultTimeout(process.env.SITE?600000:120000)
 mkdirSync('.playwright',{recursive:true})
 async function checkPage(name){
   await page.locator('nav[aria-label=Main] a[aria-current=page]').waitFor()
@@ -31,11 +32,22 @@ try{
   await page.getByRole('button',{name:'Run comparison'}).click()
   await page.waitForFunction(()=>!document.querySelector('#run').disabled)
   assert.equal(await page.locator('#out .panel').count(),3,await page.locator('#msg').innerText())
+  // On storage-enabled browsers the second experiment should reuse both models.
+  const stored=await page.evaluate(async()=>{
+    try { return (await (await caches.open('sealink-models')).keys()).length }
+    catch { return 0 }
+  })
+  const downloads=[]
+  page.on('request',request=>{
+    if(new URL(request.url()).pathname.startsWith('/models/')) downloads.push(request.url())
+  })
   await page.getByRole('link',{name:'Open Mission control'}).click()
   await page.getByText('Local WebRTC · Connected').waitFor()
   await checkPage('mission')
   await page.getByRole('button',{name:'Send sample'}).click()
   await page.locator('.station .result').waitFor()
+  if(stored===2) assert.deepEqual(downloads,[])
+  console.log('Cached models:',stored,'new model requests:',downloads.length)
   await page.getByRole('link',{name:'Test packet loss'}).click()
   await page.locator('.delivery').first().waitFor()
   await checkPage('network')

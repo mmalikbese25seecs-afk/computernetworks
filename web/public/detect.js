@@ -51,8 +51,10 @@ async function findSwimmers(model, image, threshold, size=side) {
   return boxes
 }
 
-async function loadModel(role) {
-  const response=await fetch('/models/'+role+'.onnx?v=2')
+// Count the inference runtime as well as the two models. On a slow link
+// reporting only the model bytes leaves a long wait at apparent completion.
+async function download(role,url) {
+  const response=await fetch(url)
   if(!response.ok) throw Error('Download failed')
   const reader=response.body.getReader()
   const chunks=[]
@@ -68,8 +70,47 @@ async function loadModel(role) {
     }
   }
   self.postMessage({role,received})
-  const bytes=new Uint8Array(await new Blob(chunks).arrayBuffer())
-  return ort.InferenceSession.create(bytes,{executionProviders:['wasm']})
+  return new Uint8Array(await new Blob(chunks).arrayBuffer())
+}
+
+// Both sessions share one WebAssembly runtime. A failed network request
+// clears the promise so the user can retry without refreshing the page.
+let runtime
+
+// Some browsers evict large HTTP responses between the Lab and Mission
+// control. Cache only validated public model bytes for up to a day. Storage
+// can be unavailable in private sessions, so it must never block inference.
+async function readModel(role) {
+  const url='/models/'+role+'.onnx?v=2'
+  let cache
+  try {
+    cache=await caches.open('sealink-models')
+    const entry=await cache.match(url)
+    if(entry && Date.now()-Number(entry.headers.get('x-saved-at'))<86400000){
+      const bytes=new Uint8Array(await entry.arrayBuffer())
+      self.postMessage({role,received:bytes.byteLength})
+      return {bytes,url,cache,cached:true}
+    }
+  } catch { /* Fall back to a normal download. */ }
+  return {bytes:await download(role,url),url,cache,cached:false}
+}
+
+async function loadModel(role) {
+  runtime ??= download('runtime','/runtime/ort-wasm-simd-threaded.wasm')
+    .then(bytes=>{ort.env.wasm.wasmBinary=bytes})
+    .catch(error=>{runtime=undefined;throw error})
+  const [{bytes,url,cache,cached}]=await Promise.all([readModel(role),runtime])
+  try {
+    const session=await ort.InferenceSession.create(bytes,{executionProviders:['wasm']})
+    if(cache && !cached){
+      const entry=new Response(bytes,{headers:{'x-saved-at':String(Date.now())}})
+      void cache.put(url,entry).catch(()=>{})
+    }
+    return session
+  } catch(error) {
+    if(cached) await cache.delete(url).catch(()=>{})
+    throw error
+  }
 }
 
 self.onmessage = async ({data:{id,role,image,deep}}) => {

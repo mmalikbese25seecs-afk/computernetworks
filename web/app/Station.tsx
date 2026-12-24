@@ -111,12 +111,13 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
   useEffect(()=>{
     let active=true
     setModel('Loading models')
-    const progress={scout:0,receiver:0}
+    const progress={scout:0,receiver:0,runtime:0}
     const update=(event:Event)=>{
       const {role,received}=(event as CustomEvent).detail
       if(role==='scout'&&drone) progress.scout=received
       if(role==='receiver'&&ground) progress.receiver=received
-      setLoaded((progress.scout+progress.receiver)/1e6)
+      if(role==='runtime') progress.runtime=received
+      setLoaded((progress.scout+progress.receiver+progress.runtime)/1e6)
     }
     window.addEventListener('model-progress',update)
     // Give signaling priority on a slow first connection.
@@ -344,7 +345,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
     <div className="status">
       <div><i className={ready?'on':''}/>{mode==='local'?'Local WebRTC':'WebRTC'} · {link}</div>
       <button disabled={model!=='Retry models'} onClick={()=>{setError('');reload(modelRetry+1)}}>
-        {model==='Loading models'?<LoaderCircle className="spin"/>:model==='Retry models'?<CircleAlert/>:<Check/>}{model}{model==='Loading models'&&loaded>0?' · '+loaded.toFixed(1)+' MB':''}</button>
+        {model==='Loading models'?<LoaderCircle className="spin"/>:model==='Retry models'?<CircleAlert/>:<Check/>}{model}{model==='Loading models'&&loaded>0?' · '+loaded.toFixed(1)+' / '+(mode==='local'?'40.8':drone?'18.3':'34.3')+' MB':''}</button>
       {busy&&<span className="job"><LoaderCircle className="spin"/>{busy}</span>}
       {link==='Disconnected'&&<button onClick={()=>{setError('');setLink('Connecting');setQr('');setCopied(false);setRetry(retry+1)}}>Reconnect</button>}
     </div>

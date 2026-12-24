@@ -184,10 +184,13 @@ async function run(){
  clearTest()
  $('pipelineStatus').hidden=false
  $('resultTitle').textContent='Processing photo'
- const downloads={scout:0,receiver:0}
+ const downloads={scout:0,receiver:0,runtime:0}
  function update({detail}){
    downloads[detail.role]=detail.received
-   statusText('Loading YOLO models · '+((downloads.scout+downloads.receiver)/1e6).toFixed(1)+' of 28.9 MB')
+   const mb=(downloads.scout+downloads.receiver+downloads.runtime)/1e6
+   const fraction=Math.min(1,mb/40.77)
+   progress(1,.1+.55*fraction,mb>=40.76?'Starting the detectors…':
+     'Loading detectors · '+mb.toFixed(1)+' of 40.8 MB. Keep this tab open. The first run can take a few minutes.')
  }
  window.addEventListener('model-progress',update)
  try{
