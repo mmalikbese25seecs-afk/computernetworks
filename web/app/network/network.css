@@ -1,18 +1,14 @@
 .net{font-variant-numeric:tabular-nums}
-.net .wrap{max-width:1210px}
-.net nav a,.net footer a{display:flex;align-items:center;gap:5px}
+.net main.wrap{max-width:1210px}
+.net footer a{display:flex;align-items:center;gap:5px}
 .net .netIntro{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:36px 0 25px}
-.net .kicker{color:var(--aqua);letter-spacing:.16em;font-size:11px;font-weight:700;margin-bottom:12px}
-.net h1{font-size:clamp(31px,4vw,48px);letter-spacing:-.04em;margin-bottom:12px}
 .net p,.net dt,.net small{color:var(--soft);line-height:1.55}
-.net .stamp{white-space:nowrap;padding-left:24px;border-left:2px solid var(--edge);line-height:1.8}
-.net .stamp svg{color:var(--aqua);vertical-align:middle}
 .net .profiles,.net .pick,.net footer,.net .keys{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .net .profiles button{background:transparent;border-color:var(--edge);padding:10px 18px}
 .net .profiles button[aria-pressed=true]{background:var(--aqua);color:var(--bg)}
 .net .experiment{margin-top:18px;padding:16px 20px}
 .net .trialHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
-.net .trialHead p,.net .experiment p{font-size:13px;margin-top:5px}
+.net .trialHead p,.net .experiment p:not(.trialSummary){font-size:13px;margin-top:5px}
 .net .experiment table{white-space:nowrap}
 .net .experiment th,.net .experiment td{padding:9px}
 .net .trialHead button{background:var(--aqua);color:var(--bg);border:0}
@@ -42,5 +38,11 @@
 .net .metrics{margin:22px 0}
 .net table{min-width:380px;width:100%}
 .net footer{justify-content:start;gap:18px;padding-bottom:45px}
-@media(max-width:850px){.netGrid,.netGrid.lower{grid-template-columns:1fr}.net .stamp{display:none}}
+@media(max-width:850px){.netGrid,.netGrid.lower{grid-template-columns:1fr}}
 @media(max-width:540px){.net .profiles button{padding:8px;font-size:12px}.net .inset{padding:12px}.net .netIntro{margin:22px 0}.net .keys{gap:9px}.net .delivery strong{font-size:12px}.net footer{gap:12px}}
+
+.net .trialSummary {color:var(--aqua);font-size:.96rem;margin:20px 0 0}
+.net .savedHeading {margin-top:33px;padding-top:26px;border-top:1px solid var(--line)}
+.net details summary {font-size:.94rem;display:list-item;color:var(--aqua);font-weight:550}
+.net .moreStudies {border-block:1px solid var(--line);padding-block:18px}
+.net .netIntro p {max-width:68ch}

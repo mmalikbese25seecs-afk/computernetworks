@@ -36,6 +36,7 @@ try{
   await page.locator('#drop canvas').waitFor()
   await capture('lab')
   await run()
+  assert.ok(await page.locator('#continue a').isVisible())
   await page.locator('.tileToggle').click()
   assert.equal(await page.locator('.tileToggle').getAttribute('aria-pressed'),'true')
   await capture('lab-example')
@@ -52,6 +53,8 @@ try{
   await page.setViewportSize({width:375,height:810})
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await capture('lab-phone')
+  await page.locator('#adjust').click()
+  await page.locator('#advanced summary').click()
   await page.locator('#ls').press('End')
   await run()
   assert.equal(await page.getByText('Skipped',{exact:true}).count(),2)
@@ -59,8 +62,9 @@ try{
   assert.equal(await page.locator('#ls').inputValue(),'0')
   if(!process.env.STATIC){
     assert.equal(await page.locator('#study tr').count(),7)
-    await page.locator('.labHeading a').click()
-    await page.getByText('Mission control',{exact:true}).waitFor()
+    assert.ok(await page.locator('#continue').isHidden())
+    await page.locator('#mast a[href="/mission/"]').click()
+    await page.getByRole('heading',{name:'Mission control'}).waitFor()
   }
   assert.deepEqual(errors,[])
   console.log('PASS home, film, bay, pipeline, sample, upload, matched bytes, zoom, mobile and loss')

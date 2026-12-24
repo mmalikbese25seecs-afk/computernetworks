@@ -1,5 +1,5 @@
 #lab .stationLink{color:var(--cyan);font-size:.9rem;text-decoration:underline;text-underline-offset:4px}
-#lab .labHeading a{display:block;margin-top:6px}
+
 #matchRow{font-size:.88rem;color:#c2d6e4;cursor:pointer}
 #match{accent-color:var(--cyan);vertical-align:middle;margin-right:5px;width:17px;height:17px}
 .byteBar{display:flex;height:7px;overflow:hidden;border-radius:6px;margin:18px 0 8px}
@@ -22,3 +22,49 @@
 #study tr:nth-child(even){background:#0b3b4566;color:var(--cyan)}
 @media(max-width:960px){#savings>div{grid-template-columns:1fr;padding:16px}#savings span:last-child{text-align:left}}
 @media(max-width:740px){#lab .labHeading p{display:block;font-size:.87rem;align-self:flex-start}#lab .labHeading{display:grid;gap:10px}#evidence .panelHead{flex-wrap:wrap}#lab #out.compare{grid-template-columns:1fr}#study td{padding:10px}}
+
+/* Show the settings that change the first comparison. Expert controls share
+   the same inputs, so expanding this section never resets a custom trial. */
+#lab .labHeading p {margin-top:10px;max-width:65ch;color:#cbdae3;align-self:auto}
+#lab .labHeading h1 {letter-spacing:-.048em;line-height:1.15}
+#lab .container {max-width:1360px}
+#lab .panels {grid-template-columns:1fr 1fr;align-items:start}
+#lab .inputPanel {align-self:stretch}
+#lab:has(#advanced[open]) .inputPanel {align-self:start}
+#lab:has(#advanced[open]) #drop {aspect-ratio:16/9;flex:auto}
+#lab #knobs {grid-template-columns:1fr}
+#lab .config {gap:16px}
+.linkInfo {font:.81rem var(--mono);color:#a9c7d5;margin-top:-7px}
+#lab summary {cursor:pointer;font-weight:550;font-size:.92rem;color:var(--cyan)}
+#advanced {border-block:1px solid var(--line);padding:13px 0}
+#advanced fieldset,.tuning {margin:14px 0}
+.tuning {display:grid;gap:16px}
+.tuning label {display:grid;grid-template-columns:auto auto;row-gap:6px;font-size:.89rem}
+#lab .runRow {display:grid;grid-template-columns:1fr;text-align:center;gap:9px}
+#lab #run {min-height:49px;font-size:1rem}
+#lab .hint {line-height:1.45}
+#lab .seg button {min-height:38px}
+#lab .panelHead {flex-wrap:wrap}
+#steps,#evidence .panelHead {margin-top:20px}
+#pipelineStatus:focus {outline:none}
+#lab .config {scroll-margin-top:calc(var(--top) + 12px)}
+#lab .handoff {display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:24px 0 6px}
+.handoff strong {font-size:1.25rem}
+.handoff p {color:var(--soft);margin-top:6px;font-size:.94rem}
+#lab #evidence {padding-block:18px}
+#lab .resultCopy {font-size:.85rem;color:#c2d6e4;margin-top:12px}
+@media(max-width:960px){
+ #lab .panels {grid-template-columns:1fr 1fr}
+ #lab .inputPanel .btn {padding-inline:7px}
+}
+@media(max-width:740px){
+ #lab .config {gap:13px}
+ #lab .runRow {order:-1}
+ #lab .runRow .hint {font-size:.78rem}
+ #lab .container {padding-top:calc(var(--top) + 20px)}
+ #lab .inputPanel {gap:12px}
+ #lab .inputPanel .actions {flex-direction:row}
+ #lab .inputPanel .btn {flex:1}
+ #lab .handoff a {width:100%}
+ #lab .labHeading h1 {font-size:clamp(1.53rem,7.2vw,2rem)}
+}

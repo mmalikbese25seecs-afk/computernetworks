@@ -78,6 +78,7 @@ try{
   await page.locator('#progressive').check()
   assert.ok(await page.locator('#budget').isDisabled())
   await page.getByRole('button',{name:'Send photo'}).click()
+  await page.locator('.log summary').click()
   await page.getByText(/Auto · next/).first().waitFor({timeout:90000})
   await page.getByText(/Preview decoded/).first().waitFor()
   assert.ok(await page.locator('.telemetry svg').count())

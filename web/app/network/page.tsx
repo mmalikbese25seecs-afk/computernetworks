@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
-import {Waves, ArrowUpRight, Download, Radio, Gauge, Layers, Activity} from 'lucide-react'
+import {Navigation} from '../Navigation'
+import {ArrowRight, Download, Radio, Gauge, Layers, Activity} from 'lucide-react'
 import './network.css'
 
 type Row=Record<string,string>
@@ -32,10 +33,18 @@ async function load(name:string){
 type TrialRow={policy:string,complete:number,onTime:number,drops:number,recovered:number,repairs:number,median:number|null,sent:number}
 type TrialRun={profile:string,bytes:number,sha256:string,results:TrialRow[]}
 
-function Trial({profile}:{profile:string}){
+/** Count verified, on-time frames in this live batch only. A tie at five
+ * frames is common, so report all tied strategies instead of picking one. */
+function trialSummary(rows:TrialRow[]){
+  const best=Math.max(...rows.map(r=>r.onTime))
+  const leaders=rows.filter(r=>r.onTime===best)
+  if(leaders.length===rows.length)return 'All five methods delivered '+best+' of 5 frames within 500 ms. Compare their traffic below.'
+  return leaders.map(r=>names[r.policy]).join(', ')+' delivered the most frames within 500 ms ('+best+' of 5).'
+}
+
+function Trial({profile,busy,setBusy}:{profile:string,busy:boolean,setBusy:(value:boolean)=>void}){
   const local=location.hostname==='127.0.0.1'
   const [result,setResult]=useState<TrialRun>()
-  const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   async function run(){
     setBusy(true);setError('');setResult(undefined)
@@ -46,14 +55,15 @@ function Trial({profile}:{profile:string}){
       setResult(await response.json())
     }catch(e){setError(String(e))}finally{setBusy(false)}
   }
-  return <section className="panel experiment">
-    <div className="trialHead"><div><b>{local?'Local':'Server'} UDP trial · {links[profile][0]}</b>
-      <p>Send the sample five times per strategy over loopback {local?'on this computer':'inside the server, separate from your internet connection'}.</p></div>
+  return <section className="panel experiment" aria-busy={busy}>
+    <div className="trialHead"><div><b>Live UDP trial · {links[profile][0]}</b>
+      <p>Send the same photo five times per method over loopback {local?'on this computer':'inside the server, separate from your internet connection'}.</p></div>
       <button className="primary" disabled={busy} onClick={run}>{busy?'Sending 25 frames…':'Run UDP trial'}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
     {result?.profile===profile&&<div aria-live="polite">
-      <div className="metrics"><table><thead><tr>{['Method','Verified','≤500 ms','Median','Lost packets','Rebuilt','Resent','Total traffic'].map(s=><th key={s}>{s}</th>)}</tr></thead>
+      <p className="trialSummary">{trialSummary(result.results)}</p>
+      <div className="metrics"><table aria-label="Live UDP trial results"><thead><tr>{['Method','Verified','≤500 ms','Median','Lost packets','Rebuilt','Resent','Total traffic'].map(s=><th key={s}>{s}</th>)}</tr></thead>
       <tbody>{result.results.map(r=><tr key={r.policy}><td>{names[r.policy]}</td><td>{r.complete} / 5</td><td>{r.onTime} / 5</td><td>{r.median===null?'—':r.median+' ms'}</td><td>{r.drops}</td><td>{r.recovered}</td><td>{r.repairs}</td><td>{(r.sent/1000).toFixed(1)} KB</td></tr>)}</tbody></table></div>
       <p>Just measured {local?'on this PC':'on the server'} · {result.bytes.toLocaleString('en-US')} bytes per frame. Fixed seeds make loss repeatable. Traffic includes estimated headers. The larger study below stays unchanged.</p>
     </div>}
@@ -63,6 +73,7 @@ function Trial({profile}:{profile:string}){
 export default function Network(){
   const [data,setData]=useState<Row[][]>()
   const [failed,error]=useState(false)
+  const [busy,setBusy]=useState(false)
   const [profile,select]=useState('random')
   const [method,choose]=useState('hybrid')
   const [cap,setCap]=useState('10')
@@ -77,20 +88,22 @@ export default function Network(){
   const fast=preview.find(r=>r.mbps===speed&&r.early==='1')!
   const base=preview.find(r=>r.mbps===speed&&r.early==='0')!
   return <div className="shell net">
-    <nav><div className="wrap">
-      <a href="/#lab" className="brand"><Waves/>SeaLink</a>
-      <a href="/mission/">Mission Control <ArrowUpRight/></a>
-    </div></nav>
+    <Navigation active="network"><a href="#measurements"><Download/> CSV files</a></Navigation>
     <main className="wrap">
       <div className="netIntro">
-        <div><div className="kicker">NETWORK EXPERIMENTS</div><h1>What survives a weak link?</h1>
-        <p>Compare measured deliveries on an emulated link using real UDP sockets. Choose a profile to explore the saved trials.</p></div>
-        <div className="stamp"><Radio/> 16,000 transfers<br/>32 images · 5 repeats</div>
+        <div><div className="chapter">03 / 03 &nbsp; Network experiments</div><h1>What survives a weak link?</h1>
+        <p>Choose a link and run a trial. Compare how many photos arrive within half a second when packets go missing.</p></div>
       </div>
       <div className="profiles" role="group" aria-label="UDP link profile">
-        {Object.entries(links).map(([key,[label]])=><button key={key} aria-pressed={profile===key} onClick={()=>select(key)}>{label}</button>)}
+        {Object.entries(links).map(([key,[label]])=><button disabled={busy} key={key} aria-pressed={profile===key} onClick={()=>select(key)}>{label}</button>)}
       </div>
-      <Trial profile={profile}/>
+      {/* Changing profiles clears the live batch. The historical rows below
+          always come from the saved CSVs, never from the demo endpoint. */}
+      <Trial key={profile} profile={profile} busy={busy} setBusy={setBusy}/>
+      <div className="savedHeading">
+        <h2>Saved study · {links[profile][0]}</h2>
+        <p>16,000 transfers across five links. Select a method below to see how it performed on this link.</p>
+      </div>
       <div className="netGrid">
         <section className="panel">
           <header><Activity/>Frame delivery</header>
@@ -125,6 +138,7 @@ export default function Network(){
         <p>Parity adds one XOR packet per interleaved group of up to six fragments. Selective repeat allows one request for missing fragments. Hybrid combines them. Paced hybrid spaces the initial packets at 500 Kbps. Extra traffic includes feedback, retries, parity and assumed 28-byte UDP/IPv4 headers relative to encoded bytes. Intervals resample photos with repeats kept together.</p>
         <p>These are loopback experiments. Mission Control uses a separate reliable WebRTC data channel. The channel does not use this UDP repair protocol.</p>
       </details>
+      <details className="moreStudies"><summary>Explore preview timing and image quality</summary>
       <div className="netGrid lower">
         <section className="panel">
           <header><Radio/>Preview recognition</header>
@@ -150,7 +164,12 @@ export default function Network(){
           </div>
         </section>
       </div>
-      <footer><strong>Download measurements</strong>{summaries.map(n=><a key={n} href={url(n)} download><Download/>{n} CSV</a>)}</footer>
+      </details>
+      <div className="nextTrial">
+        <div><strong>Run another comparison</strong><p>Go back to the photo lab and try a smaller frame budget.</p></div>
+        <a href="/#lab">Open photo lab <ArrowRight/></a>
+      </div>
+      <footer id="measurements"><strong>Download measurements</strong>{summaries.map(n=><a key={n} href={url(n)} download><Download/>{n} CSV</a>)}</footer>
     </main>
   </div>
 }

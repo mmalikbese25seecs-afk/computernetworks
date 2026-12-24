@@ -14,7 +14,7 @@
     "early": "node scripts/prepare.mjs && node tests/study.mjs --early",
     "replay": "node tests/replay.mjs",
     "benchmark": "node scripts/prepare.mjs && node tests/benchmark.mjs",
-    "test": "node tests/network.mjs && node tests/codec.mjs && node tests/lab.mjs && node tests/smoke.mjs && node tests/pair.mjs && node tests/transport.mjs"
+    "test": "node tests/network.mjs && node tests/codec.mjs && node tests/lab.mjs && node tests/smoke.mjs && node tests/pair.mjs && node tests/transport.mjs && node tests/journey.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.92.0",

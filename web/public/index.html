@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#04131d">
 <meta name="description" content="Follow a maritime rescue frame from drone to vessel, then test region-aware compression on your own image. Measure JPEG payloads and run two trained detectors on your device.">
 <script>if(/^#[a-f0-9]{10}$/.test(location.hash))location.replace("/mission/"+location.hash)</script>
-<link rel="stylesheet" href="/lab.css">
+<link rel="icon" href="/icon.svg">
 <title>SeaLink — Maritime Rescue Vision</title>
 <link rel="stylesheet" href="/bay.css">
+<link rel="stylesheet" href="/lab.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -35,7 +36,13 @@
 <a class="brand" href="#overview" aria-label="SeaLink overview">
 <svg viewBox="0 0 52 42" aria-hidden="true" fill="currentColor"><path d="M1 17C11 17 13 4 23 4c9 0 12 10 19 10 4.5 0 7.5-2.1 10-5.3C50.2 15 46 20 39 20c-9.2 0-12.2-9-19.3-9C13.6 11 8.8 19 1 17Z"/><path d="M0 26c9.5 0 13-11.5 21.2-11.5 8.6 0 11.7 9.2 20.5 9.2 4.8 0 7.5-2.5 10.3-5.3-2.2 6.7-7 11.3-14.4 11.3-9 0-12.3-8.3-18.4-8.3C11 21.4 7.8 29 0 26Z"/><path d="M2 34.5c7.2 0 11.6-9.4 18.3-9.4 7.4 0 11.4 8 19.3 8 3.6 0 6.6-1.5 9.4-3.5C46.1 35.7 41 39 35 39c-8.2 0-11.5-7.2-17.8-7.2-5.6 0-9.5 5.5-15.2 2.7Z"/></svg>
 SeaLink</a>
-<nav aria-label="Main"><a href="#overview" id="nHome" aria-current="page">Overview</a><a href="#pipeline" id="nStory">Pipeline</a><a href="#lab" id="nLab">Lab</a></nav>
+<nav aria-label="Main">
+  <a href="#overview" id="nHome" aria-current="page">Home</a>
+  <a href="#pipeline" id="nStory">Pipeline</a>
+  <a href="#lab" id="nLab">Photo lab</a>
+  <a href="/mission/">Mission<span> control</span></a>
+  <a href="/network/">Network</a>
+</nav>
 <div class="utility">
 <button class="utilityBtn" id="audio" aria-pressed="false" title="Toggle ocean sound" aria-label="Ocean sound"><svg class="ic"><use href="#soundOff"/></svg><span>Sound off</span></button>
 <i></i><button class="utilityBtn" id="full" title="Enter fullscreen" aria-label="Enter fullscreen"><svg class="ic"><use href="#expand"/></svg></button>
@@ -82,12 +89,12 @@ SeaLink</a>
 <div class="heroCopy">
   <div class="eyebrow"><svg class="ic"><use href="#focus"/></svg> Maritime search &amp; rescue</div>
   <h1>Weak signal.<br><span>Clear sight.</span></h1>
-  <p>SeaLink compresses the water around likely swimmers. Test how many bytes you can save while keeping swimmers visible.</p>
+  <p>Can a drone send a smaller photo without losing sight of swimmers? Compare two ways to compress the same rescue scene.</p>
   <div class="actions">
-    <a class="btn primary" href="#lab"><svg class="ic"><use href="#labicon"/></svg>Open the Lab</a>
+    <a class="btn primary" id="trySample" href="#lab"><svg class="ic"><use href="#labicon"/></svg>Try the sample</a>
     <a class="btn" id="enterBay" href="#bay"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16.6 7.4-2.9 6.3-6.3 2.9 2.9-6.3z" fill="currentColor"/></svg>Explore the bay</a>
   </div>
-  <div class="heroFilms"><button id="watchRescue" aria-haspopup="dialog"><svg class="ic"><use href="#play"/></svg>Watch rescue <small>0:41</small></button><button id="watch"><svg class="ic"><use href="#play"/></svg>Watch pipeline</button></div>
+  <div class="heroFilms"><button id="watchRescue" aria-haspopup="dialog"><svg class="ic"><use href="#play"/></svg>Watch rescue <small>0:41</small></button><button id="watch"><svg class="ic"><use href="#play"/></svg>Play walkthrough</button></div>
 </div>
 <div id="look" hidden>
   <a class="glass" id="leaveBay" href="#overview"><svg class="ic"><use href="#prev"/></svg>Exit view</a>
@@ -109,13 +116,11 @@ SeaLink</a>
   </div>
 </div>
 
-<div class="instruments" aria-label="Simulated flight data">
-<div><svg class="ic"><use href="#drone"/></svg><div><small>Altitude</small><strong>32.0 <span>m</span></strong></div></div>
-<div><svg class="ic"><use href="#signal"/></svg><div><small>Uplink</small><strong><b id="uplink">4.0</b> <span>Mbps</span></strong></div></div>
-<div><svg class="ic"><use href="#activity"/></svg><div><small>Latency</small><strong><b id="latency">300</b> <span>ms</span></strong></div></div>
+<div class="pathway" aria-label="Experiments">
+  <a href="#lab"><span>01</span><div><strong>Compare a photo</strong><small>See which details survive compression</small></div><svg class="ic"><use href="#next"/></svg></a>
+  <a href="/mission/"><span>02</span><div><strong>Send a frame</strong><small>Connect two stations with WebRTC</small></div><svg class="ic"><use href="#next"/></svg></a>
+  <a href="/network/"><span>03</span><div><strong>Test packet loss</strong><small>Measure delivery on a weak link</small></div><svg class="ic"><use href="#next"/></svg></a>
 </div>
-<a id="explore" href="#pipeline"><svg class="ic"><use href="#mouse"/></svg>Scroll down</a>
-<div id="radar" aria-hidden="true"><div class="scope"><div class="sweep"></div></div><svg id="dial" viewBox="-70 -70 140 140"></svg></div>
 </section>
 <section id="pipeline" aria-label="Rescue pipeline">
 <div class="pinned" id="pinned">
@@ -141,34 +146,45 @@ SeaLink</a>
 </main>
 <main id="lab" hidden>
 <div class="container">
-<div class="labHeading"><div><div class="eyebrow"><svg class="ic"><use href="#labicon"/></svg>On-device detection</div><h1>Transmission lab</h1></div>
-<p>Compare compression on the same photo. <a class="stationLink" href="/mission/">Open Mission control for video and live pairing ↗</a></p></div>
+<div class="labHeading">
+  <div><div class="eyebrow"><svg class="ic"><use href="#labicon"/></svg>01 / 03 &nbsp; Photo lab</div>
+  <h1>Compare compression</h1>
+  <p>ROI-v3 keeps more detail near likely swimmers. ABR uses one quality across the photo. Run the sample to compare them.</p></div>
+</div>
 <div class="panels">
-<section class="panel inputPanel"><div class="panelHead"><h2>Drone image</h2><span class="meta" id="dims">Sample</span></div>
+<section class="panel inputPanel"><div class="panelHead"><h2>Drone photo</h2><span class="meta" id="dims">Sample</span></div>
 <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 <button id="drop" aria-label="Browse or drop an image"><span>Drop a photo here or browse</span></button>
 <div class="actions"><button class="btn" id="browse"><svg class="ic"><use href="#upload"/></svg>Upload photo</button><button id="smp" class="btn"><svg class="ic"><use href="#sample"/></svg>Use sample</button></div>
-<p class="hint" id="sourceNote">Drop a JPG, PNG or WebP on the image to replace it.</p>
+<p class="hint" id="sourceNote" role="status">Drop a JPG, PNG or WebP on the image to replace it.</p>
 </section>
-<section class="panel config"><div class="panelHead"><h2>Link settings</h2><button class="textButton" id="reset">Reset defaults</button></div>
-<fieldset><legend>Compression</legend><div class="seg" id="alg"><button data-a="roi" aria-pressed="true">ROI-v3</button><button data-a="abr" aria-pressed="false">ABR</button><button data-a="cmp" aria-pressed="false">Compare</button></div></fieldset>
-<fieldset><legend>Network preset</legend><div class="seg" id="pre"><button data-p="12,40,0">Clear</button><button data-p="0.5,250,0" aria-pressed="true">Constrained</button><button data-p="0.5,700,35">Severe</button></div></fieldset>
+<section class="panel config"><div class="panelHead"><h2>Test conditions</h2><button class="textButton" id="reset">Reset defaults</button></div>
+<fieldset><legend>Simulated link</legend><div class="seg" id="pre"><button data-p="12,40,0">Clear</button><button data-p="0.5,250,0" aria-pressed="true">Constrained</button><button data-p="0.5,700,35">Severe</button></div></fieldset>
+<p class="linkInfo" id="linkInfo"></p>
 <div id="knobs">
 <label>Frame budget<output id="v1" for="fb"></output><input type="range" id="fb" min="5" max="120" value="25"></label>
-<label>Bandwidth<output id="v2" for="bw"></output><input type="range" id="bw" min="0.5" max="20" step=".5" value="0.5"></label>
+</div>
+<details id="advanced"><summary>Advanced settings</summary>
+<fieldset><legend>Compression method</legend><div class="seg" id="alg"><button data-a="cmp" aria-pressed="true">Compare</button><button data-a="roi" aria-pressed="false">ROI-v3</button><button data-a="abr" aria-pressed="false">ABR</button></div></fieldset>
+<div class="tuning"><label>Bandwidth<output id="v2" for="bw"></output><input type="range" id="bw" min="0.5" max="20" step=".5" value="0.5"></label>
 <label>Delay<output id="v3" for="dl"></output><input type="range" id="dl" min="0" max="1000" step="10" value="250"></label>
 <label>Chunk loss<output id="v4" for="ls"></output><input type="range" id="ls" min="0" max="100" value="0"></label>
 </div>
 <label id="matchRow"><input id="match" type="checkbox" checked> Match ABR to the ROI payload</label>
-<div class="runRow"><button role="switch" aria-checked="false" id="deep"><i></i>Deep scan</button><button class="btn primary" id="run"><svg class="ic"><use href="#play"/></svg>Run pipeline</button></div>
+<button role="switch" aria-checked="false" id="deep"><i></i>Deep scan</button>
+</details>
+<div class="runRow"><button class="btn primary" id="run" disabled><svg class="ic"><use href="#play"/></svg>Run comparison</button>
+<p class="hint">Photos stay on this device. The first run downloads the detectors.</p></div>
 </section></div>
-<section id="pipelineStatus" class="panel">
+<section id="pipelineStatus" class="panel" hidden tabindex="-1">
+<div class="panelHead"><h2 id="resultTitle">Processing photo</h2><button class="textButton" id="adjust">Edit settings ↑</button></div>
 <div id="steps"></div><div id="bar"><i></i></div><div id="msg" role="status">Loading the sample…</div>
 </section>
 <div id="savings" hidden></div><div id="out"></div>
-<section id="evidence" class="panel"><div class="panelHead"><h2>Compression study</h2><a class="stationLink" href="/research/proposal_val_fast.csv" download>Download CSV ↓</a></div><div id="study"></div></section>
-<p class="note"><a href="/network/" class="stationLink">Explore 16,000 measured UDP transfers ↗</a></p>
-<p class="note">Photos stay on this device in the Lab. The link is simulated. Both detectors can miss swimmers. For a direct WebRTC transfer, use <a href="/mission/" class="stationLink">Mission control</a>. <a href="/source.zip" class="stationLink" download>Source code · AGPL-3.0</a></p>
+<div id="continue" class="handoff" hidden><div><strong>Try a live transfer</strong><p>Send the sample between two browser stations, or pair a second device.</p></div>
+<a class="btn primary" href="/mission/">Open Mission control <svg class="ic"><use href="#next"/></svg></a></div>
+<details id="evidence" class="panel"><summary>How often did the detector find labeled swimmers?</summary><div class="panelHead"><h2>Saved compression study</h2><a class="stationLink" href="/research/proposal_val_fast.csv" download>Download CSV ↓</a></div><div id="study"></div></details>
+<p class="note">Classroom demonstration · Both detectors can miss swimmers. <a href="/source.zip" class="stationLink" download>Source code · AGPL-3.0</a></p>
 </div>
 </main>
 <dialog id="zoom"><div class="panelHead"><h2 id="zoomTitle"></h2><button id="dismiss" class="round" aria-label="Close image"><svg class="ic"><use href="#close"/></svg></button></div><div id="large"></div></dialog>

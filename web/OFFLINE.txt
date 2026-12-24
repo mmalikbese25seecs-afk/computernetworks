@@ -4,17 +4,15 @@ Use a Windows laptop with Node.js 22+ and Python 3.12 with the py launcher.
 The pages, models and media are included. No npm install or internet download is needed.
 
 1. Extract this folder. Double-click Start SeaLink.cmd. Keep the terminal open.
-2. In Edge open http://127.0.0.1:4411/network/
-3. Choose Queue overflow. Press Run UDP trial to send the bundled image 25 times.
-   Compare plain UDP against selective repair and paced hybrid. Review the byte cost.
-4. Change to Clear and rerun. Show how excessive pacing can hurt on a fast link.
-5. For the labeled results use the saved 16,000-transfer charts below the live run.
-6. For the picture comparison open http://127.0.0.1:4411/#lab and run the pipeline.
-7. Open http://127.0.0.1:4411/mission/ and wait for Models ready.
-   Keep Both stations. Choose Every photo. Upload web/out/art/sample.webp.
-   Select ROI-v3, 25 KB, 0.25 Mbps, Preview first, and Scan preview on slow links.
-   Press Send photo. Explain the provisional reply, ACK and final result.
+2. In Edge open http://127.0.0.1:4411/ and select Try the sample.
+3. Press Run comparison. Compare sizes and detections, then Show priority tiles.
+4. Open Mission control. Keep Both stations and choose Send sample.
+5. For an optional second send, use ROI-v3, 25 KB, 0.25 Mbps, Preview first
+   and Scan preview on slow links. Press Send photo. Open Transmission log.
    An early reply depends on local inference timing. Try 2 Mbps to see the guard.
+6. Choose Test packet loss, Queue overflow and Run UDP trial.
+   Compare verified frames and byte cost for five sends per method.
+7. Change to Clear and rerun. The larger saved study stays unchanged.
 8. Press Ctrl+C to stop the server.
 
 The localhost server is for one computer. External phone pairing requires a separate

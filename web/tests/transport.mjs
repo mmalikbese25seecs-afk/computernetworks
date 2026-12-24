@@ -27,6 +27,7 @@ try{
   await page.getByRole('button',{name:'5% random loss'}).click()
   await page.locator('.delivery').nth(3).click()
   await page.screenshot({path:'.playwright/network.png',fullPage:true})
+  await page.locator('.moreStudies summary').click()
   await page.getByLabel('WebRTC pacing').selectOption('2')
   await page.locator('.pick select').first().selectOption('extra')
   await page.locator('.pick select').last().selectOption('25')

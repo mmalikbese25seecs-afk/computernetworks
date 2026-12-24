@@ -11,15 +11,22 @@ function progress(index,value=0,text=''){
  $('bar').firstChild.style.width=Math.max(0,(index+value)/6*100)+'%';
  if(text)statusText(text)
 }
+// Any input change invalidates the entire result, including the suggested next step.
 function clearTest(message){
+ $('pipelineStatus').hidden=true
+ $('continue').hidden=true
  $('savings').hidden=true;$('out').replaceChildren();$('out').classList.remove('compare');progress(-1,0,message||'Ready to run with the current settings.')
+}
+function runLabel(){
+ return {cmp:'Run comparison',roi:'Run ROI-v3',abr:'Run ABR'}[S.alg]
 }
 function sync(reset=true){
  fields.forEach((k,i)=>{
  const input=$(k);$('v'+(i+1)).textContent=input.value+[' KB',' Mbps',' ms','%'][i];
  input.style.setProperty('--val',100*(+input.value-input.min)/(input.max-input.min)+'%')
  });
- $('uplink').textContent=(+$('bw').value).toFixed(1);$('latency').textContent=$('dl').value;
+ $('linkInfo').textContent=$('bw').value+' Mbps · '+$('dl').value+' ms delay · '+$('ls').value+'% loss'
+ $('run').innerHTML=icon('play')+runLabel()
  const key=fields.slice(1).map(k=>$(k).value).join(',');
  all('#pre button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===key));
  all('#alg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===S.alg));
@@ -108,10 +115,13 @@ function showAllocation(panel,bytes,header,canvas){
 $('dismiss').onclick=()=>$('zoom').close();$('zoom').onclick=e=>{if(e.target===$('zoom'))$('zoom').close()};
 function block(running){
  busy=running;for(const el of all('.panels button,.panels input'))el.disabled=running;
- $('run').innerHTML=running?'Running…':icon('play')+'Run pipeline'
+ $('run').innerHTML=running?'Running…':icon('play')+runLabel()
+ $('adjust').hidden=running
 }
 function nearestScroll(){
- if(lab)$('pipelineStatus').scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'})
+ if(!lab)return
+ $('pipelineStatus').focus({preventScroll:true})
+ $('pipelineStatus').scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'})
 }
 
 let originalBytes=0,loading=false,studyLoaded=false
@@ -133,6 +143,7 @@ async function loadFile(file,sample=false){
  }
  const id=++loadId
  loading=true
+ $('run').disabled=true
  try{
    const input=sample?await (await fetch(aerial.src)).blob():file
    const [bitmap,codec]=await Promise.all([createImageBitmap(input),import('/engine/codec.js')])
@@ -148,7 +159,7 @@ async function loadFile(file,sample=false){
    }finally{bitmap.close()}
  }catch{
    if(id===loadId)$('sourceNote').textContent='Could not open this image. Try another photo.'
- }finally{if(id===loadId)loading=false}
+ }finally{if(id===loadId){loading=false;$('run').disabled=!src}}
 }
 
 function summary(frames){
@@ -171,6 +182,8 @@ async function run(){
  if(busy||loading||!src)return
  block(true)
  clearTest()
+ $('pipelineStatus').hidden=false
+ $('resultTitle').textContent='Processing photo'
  const downloads={scout:0,receiver:0}
  function update({detail}){
    downloads[detail.role]=detail.received
@@ -186,6 +199,8 @@ async function run(){
    boxes=await detector.detect('scout',src,S.deep)
    progress(2,.2,'Encoding JPEG data and counting the header and tile map…')
    const cap=+$('fb').value*1000,rate=+$('bw').value,delay=+$('dl').value
+   // Byte matching uses the measured ROI frame, including its header. The
+   // nominal slider budget is only an upper bound on that first encode.
    const matched=S.alg==='cmp'&&$('match').checked
    const frames=[]
    if(S.alg!=='abr')frames.push(await codec.encode(src,boxes,'ROI-v3',cap,1,0,S.deep))
@@ -197,11 +212,14 @@ async function run(){
    const longest=Math.max(...frames.map(f=>eta(f.bytes.byteLength)))
    progress(3,.5,'Simulating each method independently at '+rate+' Mbps…')
    await sleep(longest)
+   // Share the same sequence of chunk losses. A shorter frame only sees
+   // the prefix it needs, and a single missing chunk prevents decoding.
    const lost=Array.from({length:Math.ceil(cap/12000)},()=>Math.random()*100<+$('ls').value)
    addPanel('Drone view','Scout',annotated(src,boxes,'#ffc078'),[
      ['Original size',labKB(originalBytes)],['Working frame',src.width+' × '+src.height],
      ['Detector','YOLOv8n'],['Candidates',boxes.length],['Frame limit',labKB(cap)],
      ['Original link time',eta(originalBytes)+' ms']])
+   const findings=[]
    let dropped=0
    for(const {bytes,header} of frames){
      const n=bytes.byteLength,chunks=Math.ceil(n/12000)
@@ -221,15 +239,28 @@ async function run(){
      const {picture}=await codec.decode(bytes)
      progress(5,.3,'Scanning the '+header.method+' reconstruction with YOLOv8s…')
      const rx=await detector.detect('receiver',picture,S.deep)
+     findings.push(header.method+' flagged '+rx.length)
      const tag=header.tiles.length?'Priority tiles':header.method==='ROI-v3'?'Fallback':matched?'Byte matched':'Whole frame'
      const panel=addPanel(header.method,tag,annotated(picture,rx,'#7affda'),[...rows,['Detections',rx.length]])
+     const explanation=document.createElement('p')
+     explanation.className='resultCopy'
+     explanation.textContent=header.tiles.length?'ROI-v3 used more detail around likely swimmers. Reveal the tiles to see where.':
+       header.method==='ABR'?'ABR applies one JPEG quality to the whole photo.':'No priority tiles fit or were selected. ROI-v3 used a whole-frame JPEG.'
+     panel.append(explanation)
      showAllocation(panel,bytes,header,picture)
    }
-   progress(6,0,dropped?'Incomplete frames were discarded. Set loss to zero to isolate compression.':
-     (boxes.length?'':'No scout detections. Using whole-frame JPEG. ')+
-     (matched?'ABR used the ROI payload as its limit. ':'')+'Select a picture to enlarge it. Detection counts alone cannot measure recall.')
+   $('resultTitle').textContent=dropped?'Incomplete delivery':'Receiver detections'
+   const takeaway=dropped
+     ? dropped+' of '+frames.length+' frames dropped. Choose Edit settings, then Clear to retry without loss.'
+     : findings.join(' · ')+'. '+(matched?'The ROI-v3 file size set the limit for ABR. ':'')+
+       'Select a photo to zoom in. Boxes can include false alarms or miss swimmers.'
+   progress(6,0,takeaway)
+   $('continue').hidden=!!dropped
    nearestScroll()
  }catch(error){
+   $('resultTitle').textContent='Run interrupted'
+   $('savings').hidden=true
+   $('out').replaceChildren()
    progress(-1,0,'Unable to finish. '+error.message+' Check your connection and retry.')
  }finally{window.removeEventListener('model-progress',update);block(false)}
 }
@@ -260,6 +291,10 @@ async function showStudy(){
    note.textContent='Every photo, Fast scan, zero loss. Small means the longest box side is at most 3.5% of the longest image side. Matched ABR uses the actual ROI payload as a ceiling. Savings include frame headers and exclude network overhead. The CSV also estimates delivery at 0.5 Mbps, 250 ms delay and 10% independent chunk loss. This selected sample does not establish rescue reliability.'
    root.replaceChildren(caption,scroll,note)
  }catch{studyLoaded=false;root.textContent='Study unavailable. Try reloading the page.'}
+}
+$('adjust').onclick=()=>{
+ $('fb').focus({preventScroll:true})
+ document.querySelector('.config').scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'})
 }
 $('run').onclick=run
 if('scrollRestoration' in history)history.scrollRestoration='manual'

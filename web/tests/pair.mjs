@@ -27,6 +27,8 @@ try{
   await phone.locator('input[type=file]').first().setInputFiles(process.env.PHOTO||'public/art/sample.webp')
   await ground.locator('.result .found, .error').first().waitFor({timeout:300000})
   if(await ground.locator('.error').count()) throw Error(await ground.locator('.error').innerText())
+  await phone.locator('.log summary').click()
+  await ground.locator('.log summary').click()
   await phone.getByText(/Delivery acknowledged/).first().waitFor()
   await phone.getByText(/Receiver found/).first().waitFor()
   assert.equal(await phone.locator('.error').count(),0)

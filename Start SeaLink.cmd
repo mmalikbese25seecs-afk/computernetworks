@@ -13,7 +13,7 @@ if not exist "out\network\index.html" (
   exit /b 1
 )
 echo Keep this window open while using SeaLink.
-echo Open http://127.0.0.1:4411/network/ in Edge.
+echo Open http://127.0.0.1:4411/ in Edge.
 echo For the UDP button install Python 3.12 with the Windows py launcher.
 node tests/serve.mjs --start
 if errorlevel 1 pause

@@ -49,6 +49,12 @@ def blocks(count):
 
 
 class Assembly:
+    """Reassemble one frame, accepting new data, retransmissions and parity.
+
+    Each stripe repairs a single missing member. Trim a rebuilt last chunk
+    to its original length before checking the complete frame against CRC32.
+    """
+
     def __init__(self, size, crc):
         self.size, self.crc = size, crc
         self.groups = blocks(math.ceil(size / CHUNK))
@@ -84,6 +90,12 @@ class Assembly:
 
 
 class Link:
+    """One directional FIFO. Times are monotonic seconds, sizes are bytes.
+
+    The serialization clock advances even for packets lost after queuing.
+    The factor 125 converts decimal kilobits per second to bytes per second.
+    """
+
     def __init__(self, profile, seed):
         self.rate, self.delay, self.jitter, self.loss, self.burst, self.capacity = PROFILES[profile]
         self.rng, self.timing = random.Random(seed), random.Random(seed+1000000)
@@ -114,6 +126,12 @@ class Link:
 
 
 class Trial:
+    """Track one transfer, including separate downlink and feedback queues.
+
+    A verified arrival counts as delivery even if its ACK is lost. A FIN
+    permits one list of missing fragments and one selective repair round.
+    """
+
     def __init__(self, ident, row, payload, policy, profile, repeat, seed):
         assert 0 < len(payload) <= 25000 and hashlib.sha256(payload).hexdigest() == row['sha256']
         self.ident, self.row, self.policy, self.profile, self.repeat = ident, row, policy, profile, repeat
@@ -193,6 +211,11 @@ class Trial:
 
 
 def batch(trials):
+    """Run independent flows together on three localhost sockets.
+
+    Route packets by trial ID. The event heap schedules paced sends and
+    delayed forwarding without blocking unrelated trial clocks.
+    """
     active = {t.ident:t for t in trials}
     with ExitStack() as stack:
         def endpoint():

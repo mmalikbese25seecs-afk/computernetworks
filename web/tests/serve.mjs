@@ -14,7 +14,9 @@ function experiment(req,res,url){
   if(testing)return res.writeHead(409).end()
   testing=true
   const win=process.platform==='win32'
-  execFile(win?'py':'python3',[...(win?['-3.12']:[]),'-B',script,profile],
+  // An explicit executable also works on Windows installs without the py launcher.
+  const python=process.env.SEALINK_PYTHON || (win?'py':'python3')
+  execFile(python,[...(win && python==='py'?['-3.12']:[]),'-B',script,profile],
     {timeout:12000,windowsHide:true},(error,stdout)=>{
       testing=false
       if(error)return res.writeHead(503).end()
@@ -53,5 +55,5 @@ export function server(directory='out') {
 if(process.argv.includes('--start')){
   const site=server()
   site.on('error',err=>{console.error(err.message);process.exitCode=1})
-  site.listen(4411,'127.0.0.1',()=>console.log('SeaLink ready at http://127.0.0.1:4411/network/   Press Ctrl+C to stop.'))
+  site.listen(4411,'127.0.0.1',()=>console.log('SeaLink ready at http://127.0.0.1:4411/   Press Ctrl+C to stop.'))
 }

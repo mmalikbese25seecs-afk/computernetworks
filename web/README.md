@@ -4,9 +4,24 @@ A classroom demonstration of maritime image transmission. This is an experiment 
 
 Create a portable archive after a clean build with `python scripts/offline.py` from web. It writes to `runs/SeaLink-offline.zip` at the repository root.
 
-## Start in the compression Lab
+## Run SeaLink
 
-The landing page and Lab use the supplied Frontendh design. The bay and animated walkthrough illustrate the concept. **Open the Lab** runs the trained browser models and the same codec used in Mission control. Choose **Compare**, keep 25 KB and zero loss and run the pipeline. Use **Show priority tiles** to inspect the selected areas. The built-in artwork illustrates the steps. Use the labeled study below the controls to discuss recall.
+For the hosted demo open [SeaLink](https://sealink-maritime-live.vercel.app/). To run the full checkout locally, use Node.js 22+, npm, Edge and Python 3.12. From this directory run `npm ci`, `npm run build`, then `node tests/serve.mjs --start`. Visit http://127.0.0.1:4411. On Windows without the py launcher, set `$env:SEALINK_PYTHON = (Get-Command python.exe).Source` before starting the server or tests. The demo reads the included models and sample. Labeled datasets are only needed to rerun the research benchmarks.
+
+1. **Photo lab**. Choose **Try the sample** and **Run comparison**. ROI-v3 prioritizes likely swimmer regions. ABR uses uniform JPEG quality. The constrained preset starts at 0.5 Mbps, 250 ms delay and zero loss. Compare the two reconstructed photos, encoded bytes and independent receiver detections. Use **Show priority tiles** to see the selected squares. Select an image to enlarge it.
+2. **Mission control**. Choose **Open Mission control** after a successful run. **Send sample** loads the bundled photo again. Personal uploads stay in the Lab unless you separately choose a file in Mission control. Keep **Both stations** for two peers in one tab. Open **Transmission log** for detailed timings. For a second device, start with **Receiver** and follow the pairing steps below.
+3. **Network**. Choose **Test packet loss** after delivery. Select a link and choose **Run UDP trial**. The live table reports five sends per strategy. The separate saved study reports 640 attempts per strategy per profile. Select a bar to inspect the metrics. Expand **Explore preview timing and image quality** for the other studies.
+
+### Troubleshooting and controls
+
+- **Edit settings** returns to the budget. **Advanced settings** contains single-method runs, bandwidth, delay, chunk loss, byte matching and Deep scan. **Reset defaults** restores the comparison settings. **Use sample** restores the built-in photo.
+- If a frame drops, choose **Clear** and rerun. Set loss to 100% to check that the receiver skips incomplete frames. To measure recall, expand the labeled study under the results.
+- If models fail to load, check connectivity and retry. If direct pairing fails, try **Both stations**. On localhost use the Node test server for pairing and UDP. Opening an HTML file directly cannot serve the worker or API routes.
+- After a build, run `node tests/journey.mjs` for just the phone walkthrough or `npm test` for the full suite. To test the hosted site, set `SITE` to the deployed origin without a trailing slash, and clear that variable before switching back to localhost.
+
+### Implementation guide
+
+The static Lab and Mission control call the same browser pipeline. Edit `core/codec.ts` and `core/detect.ts` in source. The build regenerates the copies in `public/engine/`. The static page loads `bay.js` before `lab.js` to initialize routing and DOM helpers. Mission control passes frames through `core/mission.ts` and a WebRTC channel in `core/link.ts`. The UDP page separately posts only a profile name to the loopback experiment. It never forwards a visitor's photo.
 
 ROI-v3 applies the proposal score with equal weights for uncertainty and relative size. The score controls padding around each full box. The macroblock size is 64 pixels and the background and tile JPEGs use separate quality ladders. The default Lab comparison fits ABR into the actual payload used by ROI-v3, searching JPEG quality at the largest usable scale. Disable matching to compare the original ABR ladder at the same ceiling. In the Lab, a missing 12 KB chunk invalidates the whole frame. The Lab simulates link timing and shares loss draws across methods. Mission control uses WebRTC and simulates losses independently.
 

@@ -3,6 +3,8 @@ import { encode, decode, uniformFit, type Frame, type Method, type Header } from
 import { chunkBytes as chunk } from './budget'
 import type { Wire, Message } from './link'
 
+/** UI units: decimal KB per frame, ms of added delay, Mbps (0 = unpaced)
+ * and loss in percent per application chunk. These are independent of ICE. */
 export type Settings = {method:Method|'Compare', budget:number, delay:number, loss:number, rate:number, events:boolean, deep:boolean, auto?:boolean, progressive?:boolean, early?:boolean}
 export type Result = {picture:HTMLCanvasElement, boxes:Box[], header:Header, bytes:number, ms:number, fallback?:boolean}
 export type Transfer = Frame & {preview?:ArrayBuffer}
@@ -39,6 +41,9 @@ export async function transmit(wire:Wire, frame:Transfer, settings:Settings, dra
   return {packets:packets+Number(!!preview),dropped}
 }
 
+/** Build one transfer. The optional preview spends part of the same cap.
+ * In Compare mode, matchBytes is the actual ROI payload including preview.
+ * The uniform baseline gets that many bytes for its single main layer. */
 export async function prepare(photo:HTMLCanvasElement, boxes:Box[], settings:Settings, method:Method, id:number, comparison:number, matchBytes?:number):Promise<Transfer> {
   const budget=settings.budget*1000
   if(method==='ABR' && matchBytes!==undefined)
@@ -53,7 +58,10 @@ export async function prepare(photo:HTMLCanvasElement, boxes:Box[], settings:Set
 }
 
 type Layer = Awaited<ReturnType<typeof decode>>
-// A preview can still be decoding when the next ordered message arrives.
+/** Consume ordered control messages and binary chunks for one peer.
+ * Preview decode can finish after a new frame starts. The generation and
+ * frame ID checks prevent a late callback from updating the new frame.
+ * ACK follows reconstruction. The final reply follows receiver inference. */
 export function receiver(wire:Wire, show:(result:Result)=>void, log:(s:string)=>void, preview:(p:HTMLCanvasElement|null)=>void, provisional?:(boxes:Box[])=>void) {
   let parts:ArrayBuffer[] = []
   let id=0, expected=0, busy=false, previewId=0, waitingForPreview=false
@@ -149,6 +157,9 @@ export function receiver(wire:Wire, show:(result:Result)=>void, log:(s:string)=>
 }
 
 type Receipt={earlyMs:number,earlyCount:number,ackMs:number,decodeMs:number,detectMs:number,fallback:boolean,failed:boolean}
+/** One outstanding frame per station. Ignore replies for other IDs. A
+ * provisional count is informational, and ACK extends the wait for inference.
+ * Only a result, drop, error or timeout completes the pending operation. */
 export function sender(wire:Wire, log:(s:string)=>void, status:(s:string)=>void) {
   let timeout:ReturnType<typeof setTimeout>
   let pending:{id:number, start:number, receipt:Receipt, done:()=>void, fail:(e:Error)=>void} | undefined

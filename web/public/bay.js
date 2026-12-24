@@ -9,19 +9,8 @@ const STG=['Capture','Detect','Compress','Transmit','Reconstruct','Verify'];
 const aerial=$('sampleImg'), radio=$('linkImg');
 let pausedAt=0,lab=false,stageIndex=-1,started=0,playing=false,playAt=0,chapterMs=8000,lastFrame=-1000,autoMove=0;
 let heat=false,lossMode=1,repeat=0,localClock=0;
-// Heading scale, range rings and simulated rescue contacts.
-function dial(){
- let s='<g fill="none" stroke="currentColor" stroke-width=".65">';
- for(let a=0;a<360;a+=5)s+='<path transform="rotate('+a+')" d="M0 -59V-'+(a%30===0?53:56)+'" opacity="'+(a%30===0?1:.6)+'"/>';
- for(let r of [17,35,53])s+='<circle r="'+r+'" opacity="'+(r===53?.84:.44)+'"/>';
- s+='<path d="M-53 0H53 M0 -53V53 M-37 -37L37 37 M37 -37L-37 37" opacity=".32" stroke-dasharray="2 2"/></g>';
- s+='<g fill="#d9faff" font-family="DM,monospace" font-size="10.5" text-anchor="middle"><text y="-62">N</text><text x="65" y="4">E</text><text y="70">S</text><text x="-65" y="4">W</text></g>';
- s+='<path d="M0 -8 5 6 0 4-5 6Z" fill="#7ff7ff" transform="rotate(23)"/>';
- for(let [x,y,c,d] of [[-20,19,'#ffb06b',1],[25,-21,'#6ffaff',2],[13,31,'#6ffaff',.3]]){
- s+='<g fill="'+c+'" style="animation:blip 3s ease-in-out -'+d+'s infinite"><circle cx="'+x+'" cy="'+y+'" r="5" opacity=".24"/><circle cx="'+x+'" cy="'+y+'" r="2.5"/></g>'}
- $('dial').innerHTML=s;
-}
-dial();
+
+
 // World coordinates match the panoramic plate, independent of screen size.
 const W=1881,H=836,view=$('view'),scene=$('scene'),ocean=$('bayPhoto');
 // Files stay local. A marker plays the original take, while the film uses the edited timeline.
@@ -711,6 +700,7 @@ function jump(i,smooth=false){
 function route(){
  if(film.open)quitFilm();
  const hash=location.hash;lab=hash==='#lab';$('tour').hidden=lab;$('lab').hidden=!lab;setExploring(hash==='#bay');
+ document.title=lab?'Photo lab · SeaLink':'SeaLink — Maritime Rescue Vision';
  document.body.classList.toggle('lab',lab);setPlaying(false);mixAudio();
  if(lab){scrollTo(0,0);$('lab').style.setProperty('--backdrop','url("'+$('bridge').src+'")');loadInitial()}
  else if(hash==='#pipeline')jump(0);else jump(-1);
@@ -740,6 +730,12 @@ function openStage(i,play=false){
 for(const el of all('a[href^="#"]'))el.addEventListener('click',e=>{
  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
  e.preventDefault();const hash=el.getAttribute('href');
+ // The shortcut starts a fresh sample. The navigation link resumes edits.
+ if(el.id==='trySample'&&!busy&&src){
+   $('reset').click()
+   $('advanced').open=false
+   loadInitial(true)
+ }
  if(exploring||hash==='#bay')change(hash);
  else if(hash==='#pipeline'&&!lab)openStage(0);
  else if(hash==='#overview'&&!lab){pushHash(hash);manual();jump(-1,true)}

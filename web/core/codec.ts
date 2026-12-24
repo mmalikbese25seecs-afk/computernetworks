@@ -1,6 +1,9 @@
 import type { Box } from './detect'
 
 export type Method = 'ROI-v2' | 'ROI-v3' | 'ABR'
+/** Wire format: UTF-8 JSON, newline, background JPEG, optional tile mosaic.
+ * 'background' is a byte length. The row-major tile IDs place each patch in
+ * the full-resolution photo, in the same order as patches in the mosaic. */
 export type Header = {
   id:number, comparison:number, deep:boolean, method:Method, width:number, height:number, budget:number,
   background:number, tiles:number[], quality:number, detail:number
@@ -98,6 +101,9 @@ export async function uniformFit(photo:HTMLCanvasElement, budget:number, id:numb
   throw Error('No uniform JPEG fits this payload.')
 }
 
+/** Choose the first complete payload that fits the byte ceiling. An ROI
+ * method with zero tiles identifies a whole-frame fallback. Detector boxes
+ * never enter the header, so the receiver must make its own predictions. */
 export async function encode(photo:HTMLCanvasElement, boxes:Box[], method:Method, budget:number, id:number, comparison=0, deep=false, fixedMargin=false):Promise<Frame> {
   const {width,height} = photo
   // If no tile encoding fits, try the same whole-image fallback as ABR.

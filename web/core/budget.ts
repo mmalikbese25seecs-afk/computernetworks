@@ -15,6 +15,10 @@ export function canScanEarly(detailBytes:number,paceMbps:number,last?:{bytes:num
   return rate>0&&8*detailBytes/(rate*1000)>needed
 }
 
+/** One controller per connection. Observe the last eight sends for loss,
+ * reduce the cap immediately on a drop or missed deadline, and wait for
+ * two good observations after cooldown before raising it. ACK throughput
+ * includes decode time and is an estimate of effective application rate. */
 export function controller(){
   let rate=0, budget=25, good=0, cooldown=0
   const history:{lost:number, packets:number}[]=[]

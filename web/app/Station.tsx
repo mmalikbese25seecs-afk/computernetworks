@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
-import {Activity, ArrowRight, BookOpen, Camera, Check, CircleAlert, Copy, Drone, FileImage, Sun, Moon, CircleHelp, ArrowRightLeft, LoaderCircle, Monitor, Radio, RadioTower, Send, Square, Upload, Video, Waves, X} from 'lucide-react'
+import {Activity, ArrowRight, BookOpen, Camera, Check, CircleAlert, Copy, Drone, FileImage, Sun, Moon, CircleHelp, ArrowRightLeft, LoaderCircle, Monitor, Radio, RadioTower, Send, Square, Upload, Video, X} from 'lucide-react'
 import {detect,preload,type Box} from '../core/detect'
 import {snapshot,type Method} from '../core/codec'
 import {local,pair, type Message, type Wire} from '../core/link'
@@ -8,6 +8,7 @@ import {controller,canScanEarly} from '../core/budget'
 import {Telemetry,type Sample} from './Telemetry'
 import {payloadSize,prepare,receiver,sender,pause,type Result,type Settings} from '../core/mission'
 import {Standby, Aircraft, Chart, Preview, Research, ResultView, kb, percent} from './visuals'
+import {Navigation} from './Navigation'
 import {Controls} from './controls'
 
 type Mode = 'local'|'sender'|'receiver'
@@ -35,18 +36,21 @@ export default function Home(){
     setMounted(true)
   },[])
   return <div className={'shell '+(day?'day':'night')}>
-    <nav><div className="wrap">
-      <a className="brand" href="/#lab" aria-label="Back to the SeaLink compression lab"><span><Waves/></span>SeaLink<small>Back to the Lab</small></a>
-      <div className="navlinks"><button className={help?'selected':''} onClick={()=>setHelp(!help)}><CircleHelp/> How it works</button>
-        <button onClick={()=>setResearch(true)}><BookOpen/> Research</button>
-        <button className="theme" aria-label="Toggle light mode" title="Switch display theme" onClick={()=>{localStorage.setItem('theme',day?'night':'day');setDay(!day)}}>{day?<Moon/>:<Sun/>}</button></div>
-    </div></nav>
+    <Navigation active="mission">
+        <button aria-label="How it works" aria-expanded={help} className={help?'selected':''} onClick={()=>setHelp(!help)}><CircleHelp/><span>Guide</span></button>
+        <button onClick={()=>setResearch(true)}><BookOpen/>Research</button>
+        <button className="theme" aria-label="Toggle light mode" title="Switch display theme" onClick={()=>{localStorage.setItem('theme',day?'night':'day');setDay(!day)}}>{day?<Moon/>:<Sun/>}</button>
+    </Navigation>
     <main className="wrap">
-      <div className="heading"><div><h1>Mission control</h1></div>
+      <div className="heading"><div><div className="chapter">02 / 03 &nbsp; WebRTC</div><h1>Mission control</h1></div>
         <div className="toggle modes">{modes.map(([key,title,Icon])=><button key={key} aria-pressed={key===mode} onClick={()=>{
           if(key!==mode){history.replaceState(null,'',location.pathname);setJoin('');setMode(key)}
         }}><Icon/> {title}</button>)}</div>
       </div>
+      <p className="modeHelp">{mode==='local'
+        ? 'Send a sample between two stations in this tab. To pair a phone, choose Receiver.'
+        : mode==='receiver'?'Keep this screen open. On the sending device, scan the QR code or enter the code in Sender.'
+        : 'Open Receiver on the other device first. Once connected, any photo you send goes to that device.'}</p>
       {help&&<aside className="help panel">
         <button aria-label="Close guide" onClick={()=>setHelp(false)}><X/></button>
         <div><b>01 / Detect</b><p>Choose a drone photo. The scout looks for swimmers. Deep scan tries a second scale for closer shots.</p></div>
@@ -182,6 +186,8 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
     lock.current=true
     setSizes([])
     setError('')
+    // Freeze settings for this frame. Both comparison attempts use the same
+    // source and conditions, while only ROI feeds the next automatic budget.
     const chosen=settings.auto?adaptive.current.next():settings.budget
     const config={...settings,budget:chosen}
     let attempt:Sample['method']=settings.method==='Compare'?'ROI-v3':settings.method
@@ -288,6 +294,27 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
       await run(photo,f.size,undefined,false,captured)
     } catch {fail('Choose a browser-readable JPG, PNG, WebP or video.')}
   }
+  // Use the normal file path so the sample exercises the same detector,
+  // byte cap, send rule and WebRTC connection as a user-selected photo.
+  async function sendSample(){
+    if(lock.current || !ready) return
+    lock.current=true
+    setBusy('Loading sample')
+    let sample:File
+    try{
+      const response=await fetch('/art/sample.webp')
+      if(!response.ok) throw Error()
+      sample=new File([await response.blob()],'sample.webp',{type:'image/webp'})
+    }catch{
+      fail('Sample unavailable. Try again or choose a file.')
+      return
+    }finally{
+      lock.current=false
+      setBusy('')
+    }
+    await choose(sample)
+  }
+
   async function stream(){
     const player=video.current
     if(!player) return
@@ -318,7 +345,6 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
       <div><i className={ready?'on':''}/>{mode==='local'?'Local WebRTC':'WebRTC'} · {link}</div>
       <button disabled={model!=='Retry models'} onClick={()=>{setError('');reload(modelRetry+1)}}>
         {model==='Loading models'?<LoaderCircle className="spin"/>:model==='Retry models'?<CircleAlert/>:<Check/>}{model}{model==='Loading models'&&loaded>0?' · '+loaded.toFixed(1)+' MB':''}</button>
-      <a className="netlink" href="/network/">Network experiments ↗</a>
       {busy&&<span className="job"><LoaderCircle className="spin"/>{busy}</span>}
       {link==='Disconnected'&&<button onClick={()=>{setError('');setLink('Connecting');setQr('');setCopied(false);setRetry(retry+1)}}>Reconnect</button>}
     </div>
@@ -341,8 +367,11 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
         {movie&&<video controls playsInline muted ref={video} src={movie} onError={()=>fail('Video unavailable. Try an MP4 with H.264 video.')}/>}
         {!movie&&!source&&<div className={'screen drop '+(drag?'drag':'')}>
           <Chart/><Aircraft/>
-          <strong>{busy||'Drop a maritime photo here'}</strong><span>JPG, PNG, WebP or a short video</span>
-          <button className="primary" disabled={blocked} onClick={()=>file.current?.click()}><Upload/>Choose file</button>
+          <strong>{busy||'Try a drone photo'}</strong><span>Or drop a JPG, PNG, WebP or short video here</span>
+          <div className="fileActions">
+            <button className="primary" disabled={blocked||!ready} onClick={sendSample}><Send/>Send sample</button>
+            <button disabled={blocked} onClick={()=>file.current?.click()}><Upload/>Choose file</button>
+          </div>
         </div>}
         {!movie&&source&&<Preview frame={source.photo} boxes={source.boxes} caption={source.ms?'Scout · '+source.boxes.length+' detected · '+source.ms+' ms':busy||'Photo loaded'}/>}
         </div>
@@ -380,12 +409,17 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
         {sorted.map(r=><span key={r.header.id}>{r.header.method} <b>{r.boxes.length} detected</b> · {kb(r.bytes)}</span>)}
         <small>{sorted[0].header.method} vs ABR · {sizeChange(sorted[0].bytes,sorted[1].bytes)}</small>
     </div>}
+    {ground&&results.length>0&&!busy&&!preview&&<div className="nextTrial">
+      <div><strong>What if packets go missing?</strong>
+        <p>Try a separate UDP trial to see how often a complete photo arrives.</p></div>
+      <a href="/network/">Test packet loss <ArrowRight/></a>
+    </div>}
     {drone&&<Controls value={settings} onChange={setSettings} disabled={blocked}/>}
     {drone&&<Telemetry rows={series}/>}
-    <section className="panel log"><header><Activity/>Transmission log
-      {drone&&<small>{ack?'Last ACK '+ack+' · ':''}{counts.sent} attempted · {kb(counts.bytes)} encoded · {counts.drops}/{counts.packets} chunks lost</small>}</header>
+    <details className="panel log"><summary><Activity/>Transmission log
+      {drone&&<small>{ack?'Last ACK '+ack+' · ':''}{counts.sent} attempted · {kb(counts.bytes)} encoded · {counts.drops}/{counts.packets} chunks lost</small>}</summary>
       <div>{notes.map((n,i)=><div key={i}>{n}</div>)}</div>
-    </section>
+    </details>
     {ground&&history.length>0&&<details className="panel history"><summary>Detection history · {history.length} latest frames</summary>
       {history.map((n,i)=><div key={i}>{n}</div>)}</details>}
   </>
