@@ -14,6 +14,7 @@ from udp_lab import PROFILES
 running = Lock()
 
 
+# Accept a preset name and run the fixed test on this machine only.
 class handler(BaseHTTPRequestHandler):
     def reply(self, status, value):
         body = json.dumps(value, allow_nan=False).encode()

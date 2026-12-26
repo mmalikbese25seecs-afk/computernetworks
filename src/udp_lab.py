@@ -35,6 +35,7 @@ PROFILES = {
 }
 
 
+# Pad short pieces with zeros by reading them as little-endian numbers.
 def xor(parts):
     value = 0
     for part in parts:
@@ -42,6 +43,7 @@ def xor(parts):
     return value.to_bytes(CHUNK, 'little')
 
 
+# Spread nearby packets across groups so one burst can hit different groups.
 def blocks(count):
     # Interleave neighboring datagrams. One missing member per stripe is repairable.
     stripes = math.ceil(count / 6)
@@ -187,6 +189,7 @@ class Trial:
             send(self.packet(ACK))
 
     def feedback(self, packet, send):
+        # Only one retry round. A second NACK must not start a loop.
         flow,kind,*_ = HDR.unpack_from(packet)
         if flow != self.ident:
             return
@@ -281,6 +284,7 @@ def batch(trials):
     return [t.summary() for t in trials]
 
 
+# Send the same bytes with each method. Only the packet rules change.
 def run():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--batch',type=int,default=32)
