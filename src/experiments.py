@@ -22,9 +22,11 @@ class Ctx:
         self.ref = streaming.reference_bytes(self.items)
         self.scouts = {}                       # cached scout detections (model weights + conf)
 
+    # Multiply each link value by the usual JPEG size to get bytes per frame.
     def budgets(self, seed):
         return streaming.make_bandwidth_trace(len(self.items), seed) * self.ref
 
+    # Pick the method and reuse scout boxes only for the same model and threshold.
     def encoder(self, name, budgets, scout=None, key='s', conf=0.10, **kw):
         scout = scout or self.model
         if name == 'ABR':
@@ -41,6 +43,7 @@ class Ctx:
 def resume(path, keys, jobs):
     """jobs = list of (key tuple, function returning a dict). Runs only the missing ones."""
     rows = pd.read_csv(path).to_dict('records') if os.path.exists(path) else []
+    # Reading a CSV can turn 10 into 10.0. Treat both as the same run.
     norm = lambda v: str(float(v)) if isinstance(v, (int, float, np.number)) else str(v)
     done = {tuple(norm(r[k]) for k in keys) for r in rows}
     for key, job in jobs:
@@ -53,23 +56,27 @@ def resume(path, keys, jobs):
     return pd.DataFrame(rows)
 
 
+# Run the receiver on all the decoded photos and keep the totals.
 def evaluate(ctx, encoder, budgets):
     out, sizes, _ = streaming.run_stream(ctx.model, ctx.items, encoder, ctx.victims, budgets=budgets)
     return out
 
 
+# Measure recall before adding any extra JPEG compression.
 def exp_ceiling(ctx):
     path = f'{ctx.out}/clean_recall_streaming_set.csv'
     return resume(path, ['set'], [((f'streaming{len(ctx.items)}',),
                   lambda: metrics.evaluate_clean(ctx.model, ctx.items, ctx.victims))])
 
 
+# Use the same ten bandwidth traces for every method.
 def exp_traces(ctx, seeds=range(10), methods=('ABR', 'ABR+scale', 'ROI-v1', 'ROI-v2')):
     jobs = [((s, m), lambda s=s, m=m: evaluate(ctx, ctx.encoder(m, ctx.budgets(s)), ctx.budgets(s)))
             for s in seeds for m in methods]
     return resume(f'{ctx.out}/s3_traces.csv', ['seed', 'method'], jobs)
 
 
+# Hold the byte cap steady across a run, then try another cap.
 def exp_sweep(ctx, methods=('ABR', 'ABR+scale', 'ROI-v1', 'ROI-v2')):
     def job(f, m):
         b = np.full(len(ctx.items), f * ctx.ref)
@@ -104,11 +111,13 @@ def exp_network(ctx, seeds=range(3), rates=(0, .01, .05, .10), models=('bernoull
                 intact = None                            # detections on the undamaged frame
                 for link, st in zip(links, stats):
                     got, delay, damaged = link.send(i, info, budgets[i])
+                    # A late frame has no predictions. Its labels still count as misses.
                     if got is None:
                         pred, st['miss'] = [], st['miss'] + 1
                     elif damaged:
                         pred = metrics.detect(ctx.model, got, 0.25, 960, ctx.victims)
                     else:
+                        # All links with a complete image can share this one scan.
                         if intact is None:
                             intact = metrics.detect(ctx.model, got, 0.25, 960, ctx.victims)
                         pred = intact
@@ -172,6 +181,7 @@ def summary_table(ctx):
     return out
 
 
+# Redraw the four plots from finished CSVs. No detector runs here.
 def figures(ctx):
     def save(name):
         plt.tight_layout(); plt.savefig(f'{ctx.out}/{name}', dpi=200); plt.close()

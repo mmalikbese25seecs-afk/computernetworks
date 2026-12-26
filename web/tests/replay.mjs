@@ -56,6 +56,7 @@ for(const [profile,steps] of Object.entries({...profiles,randomLoss:[.5],burstLo
       const rate=steps[Math.floor(i*steps.length/order.length)]
       // Bursty outages have a 10% stationary probability and a mean three-frame duration.
       burst=burst?random()>=1/3:random()<1/27
+      // Give all six methods the same loss draws for this photo. Small frames use fewer draws.
       const draws=Array.from({length:5},random)
       const chosen=auto.next()
       for(const method of methods){
