@@ -9,6 +9,7 @@ import numpy as np
 import data_utils
 
 
+# Use tiny black and white photos to spot a mix-up between train and val.
 class SplitTest(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory(prefix='test_validation_')

@@ -13,6 +13,7 @@ torch.set_num_threads(4)
 cv2.setNumThreads(1)
 models={'scout':'scout_yolov8n','receiver':'baseline_best'}
 
+# Set aside 16 training photos to pick the checkpoint. Keep validation separate.
 def setup():
     train=sorted((DATA/'images/train').glob('*.jpg'))
     rng=random.Random(353)
@@ -34,6 +35,7 @@ def setup():
     config.update(train='images/fit',val='images/dev')
     (DATA/'fit.yaml').write_text(yaml.safe_dump(config))
 
+# Train only the last part of the detector for four passes over the fitting photos.
 def tune(role):
     model=YOLO(str(ROOT/'models'/(models[role]+'.pt')))
     # Keep the pretrained visual features fixed. Only adjust YOLO's detection head.

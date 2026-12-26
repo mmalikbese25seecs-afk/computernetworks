@@ -90,6 +90,7 @@ def _records_from_coco(json_path, by_name):
             x2, y2 = min(x + w, W), min(y + h, H)
             if x2 - x1 < 1 or y2 - y1 < 1:
                 continue
+            # COCO starts at the top left. YOLO needs the centre as a fraction.
             boxes.append((cid_to_idx[a['category_id']],
                           (x1 + x2) / 2 / W, (y1 + y2) / 2 / H, (x2 - x1) / W, (y2 - y1) / H))
         if boxes:                                   # keep only images that have labels
@@ -136,6 +137,7 @@ def build_yolo_dataset(root, out_dir, max_train=2000, max_val=400, max_side=1280
     Both teammates call this with the SAME arguments, so both get the SAME train/val split.
     """
     yaml_path = os.path.join(out_dir, 'data.yaml')
+    # Pick a new output folder after changing the input photos or the seed.
     if reuse and os.path.exists(yaml_path):
         print('Dataset already built, reusing', out_dir)
         return load_info(out_dir)
@@ -222,6 +224,7 @@ def build_yolo_dataset(root, out_dir, max_train=2000, max_val=400, max_side=1280
     return load_info(out_dir)
 
 
+# Read the class names and count the images already prepared.
 def load_info(out_dir):
     import yaml
     yaml_path = os.path.join(out_dir, 'data.yaml')

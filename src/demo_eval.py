@@ -3,6 +3,7 @@ from demo_tune import ROOT, DATA, models, YOLO, cv2, json
 import metrics
 import sys
 
+# Check the same labels twice, first on the input and then on a quality-30 JPEG.
 def evaluate(role,weights):
     detector=YOLO(str(weights))
     totals={'clean':[0,0,0],'jpeg30':[0,0,0]}

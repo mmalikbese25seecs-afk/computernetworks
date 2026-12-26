@@ -6,6 +6,7 @@ This detector sits at the receiver (ground station) and looks for victims in the
 from ultralytics import YOLO
 
 
+# Start from the requested weights or continue from the last saved epoch.
 def run(data_yaml, project_dir, model_name='yolov8s.pt', epochs=12, imgsz=960, batch=16, resume=False):
     if resume:
         model = YOLO(f'{project_dir}/baseline/weights/last.pt')       # continue an interrupted run
