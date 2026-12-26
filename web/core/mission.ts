@@ -32,6 +32,7 @@ export async function transmit(wire:Wire, frame:Transfer, settings:Settings, dra
   for(let offset=0;offset<bytes.byteLength;offset+=chunk){
     const end=Math.min(offset+chunk,bytes.byteLength)
     if(rate){
+      // Aim for the time each chunk should finish. This avoids adding the cost of every loop twice.
       const wait=begin+8*end/(rate*1000)-performance.now()
       if(wait>0) await pause(wait)
     }
@@ -125,6 +126,7 @@ export function receiver(wire:Wire, show:(result:Result)=>void, log:(s:string)=>
       busy=true
       const mark=performance.now()
       const fallback=parts.length!==expected
+      // Only an intact preview from this frame can stand in for missing detail.
       const recovered=fallback ? await layer : undefined
       if(fallback&&!recovered){
         log('Frame '+id+' dropped · '+(expected-parts.length)+' missing chunks')
@@ -136,6 +138,7 @@ export function receiver(wire:Wire, show:(result:Result)=>void, log:(s:string)=>
       if (header.id!==id) throw Error('Mismatched frame number')
       preview(picture)
       const decodeMs=Math.round(performance.now()-mark)
+      // The picture is ready now. Send the ACK before waiting for the swimmer scan.
       wire.send(JSON.stringify({id,ack:true,decodeMs,fallback}))
       log('Frame '+id+(fallback?' · detail lost, scanning preview':' reconstructed · checking for swimmers'))
       const waiting = performance.now()
@@ -207,6 +210,7 @@ export function sender(wire:Wire, log:(s:string)=>void, status:(s:string)=>void)
     timeout=setTimeout(()=>pending?.fail(Error('No delivery acknowledgement. Reconnect and retry.')),45000)
     try {
       let appBytes=0
+      // Count outgoing control text as UTF-8 bytes too. WebRTC headers are outside this count.
       const counted:Wire={close:wire.close,send:data=>{
         wire.send(data)
         appBytes+=typeof data==='string'?new TextEncoder().encode(data).length:data.byteLength

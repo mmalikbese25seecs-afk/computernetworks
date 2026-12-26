@@ -65,6 +65,7 @@ export function pair(role:'sender'|'receiver', code:string, hooks:Hooks, waiting
   pc.onconnectionstatechange=()=>{
     if(pc.connectionState==='failed') failed('Direct link blocked. Try a personal hotspot or Both stations.')
   }
+  // An offer and an answer set up the link. The actual picture goes over the data channel.
   async function signal(type:'offer'|'answer',sdp?:string) {
     const res=await fetch('/api/signal',{method:'POST',signal:stop.signal,
       headers:{'Content-Type':'application/json'},body:JSON.stringify({code,type,sdp})})
@@ -78,6 +79,7 @@ export function pair(role:'sender'|'receiver', code:string, hooks:Hooks, waiting
     await signal(type,pc.localDescription!.sdp)
   }
   async function start() {
+    // The receiver creates the offer first. The sender reads it using the short code.
     if(role==='sender'){
       pc.ondatachannel=e=>bind(e.channel)
       const sdp=await signal('offer')

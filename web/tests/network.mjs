@@ -2,6 +2,7 @@ import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import ts from 'typescript'
 
+// Use a tiny fake decoder and wire for the loss cases. The browser tests cover the real models.
 const load=async(name,imports={})=>{
   let js=ts.transpile(readFileSync('core/'+name+'.ts','utf8'),{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext})
   for(const [key,source] of Object.entries(imports)) js=js.replace('./'+key,'data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
