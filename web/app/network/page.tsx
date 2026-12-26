@@ -22,6 +22,7 @@ const notes:Record<string,string>={
 }
 const summaries=['transport','preview','quality','paired']
 const url=(name:string)=>'/research/'+name+'_summary.csv'
+// Read only the saved summary CSVs here. Live runs have their own result below.
 async function load(name:string){
   const response=await fetch(url(name))
   if(!response.ok)throw Error(name)
@@ -84,6 +85,7 @@ export default function Network(){
   const [runs,preview,quality,paired]=data
   const rows=runs.filter(r=>r.profile===profile)
   const current=rows.find(r=>r.policy===method)!
+  // Look up the gain over plain UDP on this exact link. Plain UDP itself has no gain row.
   const diff=paired.find(r=>r.policy===method&&r.profile===profile)
   const fast=preview.find(r=>r.mbps===speed&&r.early==='1')!
   const base=preview.find(r=>r.mbps===speed&&r.early==='0')!
