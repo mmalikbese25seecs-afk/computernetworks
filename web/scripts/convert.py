@@ -6,6 +6,7 @@ import base64, json, subprocess
 from pathlib import Path
 import numpy as np
 
+# Store the array once in the graph and return the name used to refer to it.
 def constant(values, dtype='float32'):
     a=np.array(values,dtype=dtype)
     name='weight'+str(len(tensors))
@@ -13,6 +14,7 @@ def constant(values, dtype='float32'):
                         rawData=base64.b64encode(a.tobytes()).decode()))
     return name
 
+# Add one ONNX operation and return its output names for the next layer.
 def node(op,*inputs,outputs=1,**attrs):
     names=['n'+str(len(nodes))+'_'+str(i) for i in range(outputs)]
     properties=[]
@@ -23,9 +25,11 @@ def node(op,*inputs,outputs=1,**attrs):
     nodes.append(dict(opType=op,input=list(inputs),output=names.copy(),attribute=properties))
     return names[0] if outputs==1 else names
 
+# Join feature maps, usually along the channel axis.
 def cat(*xs,axis=1):
     return node('Concat',*xs,axis=axis)
 
+# Fold the saved batch normalization values into the convolution when present.
 def conv(layer,x,bn=None):
     weights=layer.weight
     bias=layer.bias
@@ -40,9 +44,11 @@ def conv(layer,x,bn=None):
     return node('Conv',x,kernel,constant(bias),strides=list(layer.stride),
                 pads=list(layer.padding)*2,group=layer.groups)
 
+# Pass the desired dimensions to ONNX as a list of integers.
 def reshape(x,*shape):
     return node('Reshape',x,constant(shape,'int64'))
 
+# Turn the three feature map sizes into box coordinates and five class scores.
 def detect(layer,features):
     boxes,classes,grids,steps=[],[],[],[]
     for i,(x,step) in enumerate(zip(features,layer.stride)):
@@ -64,6 +70,7 @@ def detect(layer,features):
     xywh=node('Mul',cat(center,node('Sub',hi,lo)),constant(steps))
     return cat(xywh,node('Sigmoid',cat(*classes,axis=2)))
 
+# Translate one layer of these two YOLO models into ONNX operations.
 def apply(m,x):
     kind=type(m).__name__
     if kind=='Conv':
@@ -91,6 +98,7 @@ def apply(m,x):
     if kind=='Detect': return detect(m,x)
     raise ValueError(kind)
 
+# Describe the name, shape and number type at each end of the graph.
 def info(name,shape):
     return dict(name=name,type=dict(tensorType=dict(elemType=1,shape=dict(dim=[dict(dimValue=d) for d in shape]))))
 

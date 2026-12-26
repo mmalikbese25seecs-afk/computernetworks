@@ -14,6 +14,7 @@ for name, checkpoint in [("scout", "scout_yolov8n"), ("receiver", "baseline_best
                         simplify=False, device="cpu", batch=1)
     session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
     prediction = session.run(None, {"images": np.zeros((1,3,640,640), np.float32)})[0]
+    # One batch, four box values plus five class scores, 8400 candidate positions.
     assert prediction.shape == (1,9,8400) and np.isfinite(prediction).all()
     shutil.move(path, target / (name + ".onnx"))
     print(name, model.names, prediction.shape)

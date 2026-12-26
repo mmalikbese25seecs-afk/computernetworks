@@ -21,6 +21,7 @@ async function findSwimmers(model, image, threshold, size=side) {
   ctx.drawImage(image,left,top,image.width*scale,image.height*scale)
   const rgba = ctx.getImageData(0,0,side,side).data
   const pixels = side*side
+  // Canvas stores RGBA per pixel. The detector needs all the red values, then green, then blue.
   const rgb = new Float32Array(pixels*3)
   for (let i=0; i<pixels; i++) {
     rgb[i] = rgba[4*i]/255
@@ -37,6 +38,7 @@ async function findSwimmers(model, image, threshold, size=side) {
     const score = values[4*n+i]
     if (score < threshold || score < Math.max(values[5*n+i],values[6*n+i],values[7*n+i],values[8*n+i])) continue
     const w = values[2*n+i]/scale, h = values[3*n+i]/scale
+    // Undo the square padding and scale before drawing boxes on the original photo.
     const x = (values[i]-left)/scale-w/2, y = (values[n+i]-top)/scale-h/2
     const x1 = Math.max(0,x), y1 = Math.max(0,y)
     const x2 = Math.min(image.width,x+w), y2 = Math.min(image.height,y+h)

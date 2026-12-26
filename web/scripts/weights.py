@@ -3,6 +3,7 @@ import collections, io, pickle, zipfile, sys, json
 from pathlib import Path
 import numpy as np
 
+# Look up the saved parts of a layer without running its forward pass.
 class Layer:
     def __getattr__(self,k):
         for name in ['_modules','_parameters','_buffers']:
@@ -10,11 +11,13 @@ class Layer:
                 return vars(self)[name][k]
         raise AttributeError(k)
 
+# Read the packed values from these checkpoints and restore their array shape.
 def tensor(data, offset, shape, stride, *args):
     a = np.frombuffer(data[0], dtype=data[1], offset=offset*np.dtype(data[1]).itemsize)
     assert a.size == np.prod(shape)
     return a.reshape(shape).astype('float32')
 
+# Read the layer names and array types used by the two project checkpoints.
 class Reader(pickle.Unpickler):
     def find_class(self,m,name):
         if m.startswith(('ultralytics.nn.', 'torch.nn.modules.')):
@@ -30,6 +33,7 @@ class Reader(pickle.Unpickler):
     def persistent_load(self,key):
         return self.archive.read(self.prefix+'data/'+str(key[2])),key[1]
 
+# Open a trusted project checkpoint and return its saved model.
 def read(file):
     with zipfile.ZipFile(file) as z:
         meta=next(n for n in z.namelist() if n.endswith('data.pkl'))
