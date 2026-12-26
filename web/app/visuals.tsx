@@ -51,6 +51,7 @@ export function Standby(){
   </div>
 }
 
+// Draw the boxes on a separate canvas so toggling them never changes the photo sent.
 export function Preview({frame,boxes,caption,tiles=[]}:{frame:HTMLCanvasElement,boxes:Box[],caption:string,tiles?:number[]}){
   const view=useRef<HTMLCanvasElement>(null)
   const [zoom,setZoom]=useState(false)
@@ -126,6 +127,7 @@ export function ResultView({result:r}:{result:Result}) {
 
 // Read the same numeric summary visitors can download. No source photos or
 // individual labels are included in the published research files.
+// These tables come from the labeled study. A personal upload has no labels to check against.
 function Benchmark(){
   const [rows,setRows]=useState<Record<string,string>[]>([])
   useEffect(()=>{

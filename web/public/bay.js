@@ -112,6 +112,7 @@ function quitFilm(){
  if(!film.open)return;
  playToken++;frame.pause();film.close();mixAudio();origin.focus({preventScroll:true});
 }
+// Use the video clock for captions so a pause or seek keeps the words in sync.
 function tickFilm(now){
  if(!film.open||ending||loadProblem||!frame.readyState)return;
  if(!frame.paused&&now>wakeUntil)film.classList.add('quiet');
@@ -220,6 +221,7 @@ function bound(){
  goal.x=cl(goal.x,w-W*goal.sx,0);goal.y=cl(goal.y,h-H*goal.sy,0);
  dirty=true;
 }
+// Keep the selected point under the cursor while the camera zooms.
 function aim(x,y,m,px=w/2,py=h/2){
  zoom=cl(m,1,3.5);
  goal.sx=goal.sy=base*zoom;
@@ -257,6 +259,7 @@ function resizeBay(snap=true){
  if(snap||reduced.matches)Object.assign(camera,goal);
  project();
 }
+// Move the scene and markers together so the clickable spots stay on the same objects.
 function project(){
  const {x,y,sx,sy}=camera;
  scene.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+sx+','+sy+')';
@@ -326,6 +329,7 @@ view.addEventListener('wheel',e=>{
 
 // Add traveling light on the sea. Only the water band needs a fragment pass.
 // Coordinates are measured from the top of the panorama.
+// This effect only changes the view on the home page. No detector reads this canvas.
 function seaRenderer(){
  const canvas=$('water'),gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false});
  if(!gl)return;
@@ -530,6 +534,7 @@ $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exi
 document.addEventListener('fullscreenchange',()=>{
  const active=!!document.fullscreenElement,b=$('full');b.innerHTML=icon(active?'shrink':'expand');b.title=active?'Exit fullscreen':'Enter fullscreen';b.setAttribute('aria-label',b.title)
 });
+// The six steps use fixed example boxes. The photo lab runs the actual models.
 const chapters=[
  ['A wide view of the search area.','The drone captures a stretch of open water. A swimmer occupies only a small part of the frame, so every detail in that patch matters.','Drone camera','UAV 01','Altitude 32.0 m','Capturing','drone','Aerial sample · 16:9'],
  ['Locate the swimmers.','These boxes illustrate possible detections. In the Lab, a YOLOv8n model finds swimmer candidates before encoding.','Onboard detection','Sender','Illustration','3 regions','focus','Deep scan · two scales'],
@@ -608,6 +613,7 @@ function boxAt(p,color,label){
  }
  c.font='25px DM,monospace';c.fillStyle=color;c.fillRect(l-2,u-41,c.measureText(label).width+22,36);c.fillStyle='#04202a';c.fillText(label,l+9,u-15);c.restore()
 }
+// Draw a repeatable packet example. Real UDP measurements come from src/udp_lab.py.
 function transmission(t){
  const c=cx,p=presets[lossMode],point=a=>[259+a*772,237+a*206-465*a*(1-a)];
  if(!radio.naturalWidth)return;
@@ -691,12 +697,14 @@ function setPlaying(yes){
  playing=yes;const b=$('playBtn');b.innerHTML=icon(yes?'pause':'play');b.title=yes?'Pause walkthrough':'Play walkthrough';b.setAttribute('aria-label',b.title);
  if(stageIndex>=0)stages.children[stageIndex].firstChild.style.width=yes?'0%':'100%'
 }
+// Each step owns one part of the scroll range. The last one lines up with the bottom.
 function jump(i,smooth=false){
  const y=i<0?0:$('pipeline').offsetTop+i*($('pipeline').offsetHeight-$('pinned').offsetHeight)/5;
  const animated=smooth&&!reduced.matches;autoMove=performance.now()+(animated?1150:130);
  window.scrollTo({top:y,behavior:animated?'smooth':'instant'});
  if(i>=0){showChapter(i);pausedAt=0;playAt=started=performance.now()}
 }
+// Keep the lab hidden during the tour. Start loading the sample when the lab opens.
 function route(){
  if(film.open)quitFilm();
  const hash=location.hash;lab=hash==='#lab';$('tour').hidden=lab;$('lab').hidden=!lab;setExploring(hash==='#bay');
@@ -757,6 +765,7 @@ addEventListener('keydown',e=>{
  }
 });
 document.addEventListener('visibilitychange',()=>{mixAudio();if(document.hidden)setPlaying(false)});
+// Pause background drawing while the user is in the lab or on another tab.
 function tick(now){
  requestAnimationFrame(tick);
  if(film.open){tickFilm(now);return}
