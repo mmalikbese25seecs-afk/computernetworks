@@ -11,6 +11,7 @@ root = Path(__file__).resolve().parents[1]/'data'
 base = 'https://www.kaggle.com/api/v1/datasets/download/ubiratanfilho/sds-dataset/'
 names = ['swimmer','boat','jetski','life_saving_appliances','buoy']
 
+# Kaggle may send one file or a ZIP holding that file. Return the file bytes.
 def download(name):
     data = subprocess.check_output(['curl','-fsSL','--retry','1','--max-filesize','15000000','--max-time','60',base+quote('compressed/'+name,safe='')])
     if data.startswith(b'PK'):
@@ -18,6 +19,7 @@ def download(name):
             data=z.read(z.namelist()[0])
     return data
 
+# Use seed 353 to pick a mix of large, small and no-swimmer scenes.
 def sample(split,limit):
     p = root/(split+'.json')
     if not p.exists():
@@ -49,6 +51,7 @@ def sample(split,limit):
     rng.shuffle(chosen)
     return chosen
 
+# Resize one photo, clip its boxes and save the labels with the same file stem.
 def fetch(item):
     split,row,labels=item
     file=str(row['id'])+'.jpg'

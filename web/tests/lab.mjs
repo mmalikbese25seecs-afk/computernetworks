@@ -13,6 +13,7 @@ page.on('pageerror',e=>{console.log('Page error',e.message);errors.push(e.messag
 page.on('response',r=>{if(r.status()>=400)console.log(r.status(),r.url().slice(0,95))})
 page.setDefaultTimeout(45000)
 const capture=async name=>page.screenshot({path:'.playwright/'+name+'.png'})
+// Wait for inference to finish before reading the panels. The first run also loads the models.
 async function run(){
   await page.locator('#run').click()
   await page.waitForFunction(()=>!document.getElementById('run').disabled,null,{timeout:320000})

@@ -44,6 +44,7 @@ def make_bandwidth_trace(n_frames, seed=0, low=0.25, high=1.5):
     return trace
 
 
+# Use one quality on every frame, even when the link gets slower.
 def fixed_quality_encoder(q):
     def enc(i, img):
         n, dec = jpeg_encode(img, q)

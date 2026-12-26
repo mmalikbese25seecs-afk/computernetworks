@@ -4,6 +4,7 @@ export type Role = 'scout' | 'receiver'
 // One worker keeps both models in memory without blocking the interface.
 let worker: Worker | undefined
 let sequence = 0
+// Two models share the worker. Each reply carries the number of the job that asked for it.
 const pending = new Map<number, {resolve:(boxes:Box[])=>void, reject:(e:Error)=>void}>()
 
 function request(role:Role, image?: ImageBitmap, deep=false) {
@@ -29,6 +30,7 @@ function request(role:Role, image?: ImageBitmap, deep=false) {
   const id = ++sequence
   return new Promise<Box[]>((resolve,reject)=>{
     pending.set(id,{resolve,reject})
+    // Pass the bitmap to the worker without making a second copy of all its pixels.
     worker!.postMessage({id,role,image,deep},image?[image]:[])
   })
 }

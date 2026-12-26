@@ -66,6 +66,7 @@ export async function corpus({page,main,data,routes,labels,score,output}){
             return {pred,encMs:encoded-start,decMs:decoded-encoded,inferMs:detected-decoded,
               ...compareLuma(photo,picture),payload:Array.from(new Uint8Array(frame.bytes))}
           },{method,id,ceiling})
+          // Store the bytes separately. The checksum connects each packet trial to the right detector row.
           const {payload,...stats}=r
           const bytes=Buffer.from(payload)
           assert.ok(bytes.length>0&&bytes.length<=ceiling)

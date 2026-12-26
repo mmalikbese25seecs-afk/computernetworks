@@ -5,6 +5,7 @@ const site=server().listen(0,'127.0.0.1')
 await new Promise(resolve=>site.once('listening',resolve))
 const url=process.env.SITE||'http://127.0.0.1:'+site.address().port
 const browser=await chromium.launch({channel:'msedge',headless:true})
+// Keep the two tabs in separate browser contexts. Only the pairing code connects them.
 const ground=await browser.newPage()
 const phone=await browser.newPage({viewport:{width:390,height:820}})
 for(const page of [ground,phone]){

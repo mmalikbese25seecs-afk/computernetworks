@@ -6,6 +6,7 @@ import statistics
 from udp_lab import ROOT, PROFILES, POLICIES, Trial, batch
 
 
+# Send the bundled frame five times per method. Only the link profile changes between runs.
 def demo(profile):
     payload=(ROOT/'results/transport/sample.frame').read_bytes()
     header=json.loads(payload.split(b'\n',1)[0])
@@ -13,6 +14,7 @@ def demo(profile):
         raise ValueError('Invalid demo fixture')
     info=dict(group='demo',name='sample',cap=25,method='ROI',bytes=len(payload),tp=0,fn=0,fp=0,
               sha256=hashlib.sha256(payload).hexdigest())
+    # Share the seed across methods in a repeat. The next repeat gets a new seed.
     trials=[]
     for rep in range(5):
         for policy in POLICIES:

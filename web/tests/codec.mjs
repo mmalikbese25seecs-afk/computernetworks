@@ -11,6 +11,7 @@ try {
   await page.evaluate(async source=>{
     const {canvas,encode,decode}=await import(URL.createObjectURL(new Blob([source],{type:'text/javascript'})))
     function check(ok,reason){if(!ok) throw Error(reason)}
+    // Odd dimensions leave partial tiles on two sides. This catches errors at image edges.
     const photo=canvas(333,259)
     const ctx=photo.getContext('2d')
     ctx.fillStyle='#123456'

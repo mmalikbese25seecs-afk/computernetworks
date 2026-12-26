@@ -1,6 +1,7 @@
 import { SlidersHorizontal, ChevronDown, Radio, Info } from 'lucide-react'
 import type {Settings} from '../core/mission'
 
+// Each preset changes the cap, rate, delay and loss together. Rate 0 means no extra speed limit.
 const profiles=[
   {title:'Clear',budget:60,rate:0,delay:0,loss:0},
   {title:'Constrained',budget:25,rate:.5,delay:250,loss:0},
@@ -8,6 +9,7 @@ const profiles=[
 ]
 
 export function Controls({value:v,onChange,disabled}:{value:Settings,onChange:(s:Settings)=>void,disabled:boolean}) {
+  // Merge just the edited fields so one change does not reset the other controls.
   const set=(values:Partial<Settings>)=>onChange({...v,...values})
   return <fieldset className="controls panel" disabled={disabled}>
     <div className="control-heading"><SlidersHorizontal/> Transmission settings

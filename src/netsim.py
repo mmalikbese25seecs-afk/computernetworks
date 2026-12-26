@@ -14,6 +14,7 @@ PAYLOAD, HEADER, FPS, PROP = 1200, 40, 2, 0.05
 DEADLINE = PROP + 1.2 / FPS
 
 
+# Keep the last state between packets so a burst can cross a frame boundary.
 class Loss:
     def __init__(self, rate, model, seed):
         self.rate, self.model, self.bad = rate, model, False
@@ -34,6 +35,7 @@ class Loss:
         return out
 
 
+# Track when the last packet leaves. The next frame may have to wait.
 class Link:
     def __init__(self, rate, model, seed):
         self.loss, self.free = Loss(rate, model, seed), 0.0
@@ -47,6 +49,7 @@ class Link:
         copies = roi[4] if roi else 0
         wire = n_bg + (roi[2] * copies if roi else 0) + HEADER * (p_bg + p_roi * copies)
         t = i / FPS
+        # The sender waits if the last frame is still on the link.
         start = max(t, self.free)
         if start - t + PROP > DEADLINE:                    # already too old: sender skips it
             return None, None, True
@@ -69,5 +72,6 @@ class Link:
             return bg, delay, damaged
         tiles, data, _, tile, _ = roi
         m = len(tiles)
+        # A tile needs every packet that carries a piece of it.
         keep = [not lost_roi[k * p_roi // m:int(np.ceil((k + 1) * p_roi / m))].any() for k in range(m)]
         return roi_v2.paste_tiles(bg, tiles, data, tile, keep), delay, damaged

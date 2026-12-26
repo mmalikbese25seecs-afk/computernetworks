@@ -46,6 +46,7 @@ try{
   await page.selectOption('#trigger','all')
   await page.locator('input[type=file]').first().setInputFiles('public/art/sample.webp')
   await page.waitForFunction(()=>document.querySelectorAll('.telemetry rect').length===4)
+  // Read the exported CSV as a user would. Check the actual byte cap for each send.
   const getRows=async()=>{
     const saved=page.waitForEvent('download')
     await page.getByRole('button',{name:'Save CSV'}).click()

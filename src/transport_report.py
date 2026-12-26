@@ -10,6 +10,7 @@ from argparse import ArgumentParser
 from udp_lab import PROFILES, POLICIES, ROOT
 
 
+# Use all the listed columns as a key, e.g. photo, budget and repeat.
 def groups(rows,*fields):
     bucket=defaultdict(list)
     for r in rows:
@@ -17,11 +18,13 @@ def groups(rows,*fields):
     return bucket
 
 
+# Load the recorded rows in their original order for the seeded comparison.
 def read(path):
     with path.open(newline='',encoding='utf-8-sig') as f:
         return list(csv.DictReader(f))
 
 
+# Keep the column order the same on every run.
 def save(path,rows):
     with path.open('w',newline='',encoding='utf-8') as f:
         w=csv.DictWriter(f,fieldnames=rows[0],lineterminator='\n')
@@ -29,6 +32,7 @@ def save(path,rows):
         w.writerows(rows)
 
 
+# Return the common area of two boxes divided by the area covered by either.
 def iou(a,b):
     area=1.
     for pos,dim in [('x','w'),('y','h')]:
@@ -50,11 +54,13 @@ def ap(rows,threshold):
             used.add((i,j))
             recall=100*len(used)//labels
             envelope[recall]=max(envelope[recall],len(used)/rank)
+    # Work backwards to keep the best precision at or above each recall level.
     for j in range(99,-1,-1):
         envelope[j]=max(envelope[j],envelope[j+1])
     return mean(envelope)
 
 
+# Check that both methods used the same labels and that JPEG fit the ROI size.
 def quality(rows):
     assert len(rows)==252
     for group,n in [('pilot',40),('extra',23)]:
@@ -76,10 +82,12 @@ def quality(rows):
     return report
 
 
+# Take the first ranked time covering at least 95% of completed transfers.
 def p95(sample):
     return round(sorted(sample)[math.ceil(.95*len(sample))-1],2) if sample else ''
 
 
+# Count every attempt for success rate. Only finished transfers have a delivery time.
 def summarize_udp(rows):
     assert len(rows)==16000
     pairs=groups(rows,'profile','repeat','name','method','cap')
@@ -99,6 +107,7 @@ def summarize_udp(rows):
         assert len(groups(g,'repeat','method','cap'))==20
         delivered=[float(r['deliveryMs']) for r in g if r['deliveryMs']]
         total=lambda field:sum(int(r[field]) for r in g)
+        # A correct detection is useful here only when its frame arrived by 500 ms.
         ontime=sum(int(r['tp']) for r in g if r['deliveryMs'] and float(r['deliveryMs'])<=500)
         report.append(dict(profile=profile,policy=policy,n=len(g),delivered=len(delivered),
           success=round(100*len(delivered)/len(g),2),ack=sum(bool(r['ackMs']) for r in g),
@@ -113,6 +122,7 @@ def summarize_udp(rows):
     return sorted(report,key=lambda r:(list(PROFILES).index(r['profile']),POLICIES.index(r['policy'])))
 
 
+# Resample whole photos so repeats of one scene stay together in each draw.
 def paired(rows):
     output=[]
     rng=random.Random(353)
@@ -133,6 +143,7 @@ def paired(rows):
     return output
 
 
+# Pair preview on and off for the same photo, rate and repeat.
 def early_results(rows):
     assert len(rows)==96
     for key,g in groups(rows,'rate','name','rep').items():
@@ -154,6 +165,7 @@ def early_results(rows):
     return output
 
 
+# Check every packet trial against its photo row before writing or checking the tables.
 def main():
     parser=ArgumentParser(description=__doc__)
     parser.add_argument('--input',type=Path,default=ROOT/'runs/transport')

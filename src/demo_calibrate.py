@@ -5,6 +5,7 @@ from demo_tune import ROOT, DATA, models, YOLO, cv2, json
 from collections import defaultdict
 import metrics
 
+# Keep low-score guesses too so each threshold can use the same detections.
 def collect(model,split):
     rows=[]
     for path in sorted((DATA/'images'/split).glob('*.jpg')):
@@ -20,6 +21,7 @@ def collect(model,split):
             rows.append((name,truth,[row[:5] for row in pred.data.tolist() if int(row[5])==0]))
     return rows
 
+# Count hits again at one threshold. F2 puts more weight on missed swimmers.
 def score(rows,threshold):
     stats=defaultdict(lambda:[0,0,0])
     for name,truth,boxes in rows:
@@ -35,6 +37,7 @@ if __name__=='__main__':
         for name,path in [('original',ROOT/'models'/(base+'.pt')),('tuned',ROOT/'runs/demo'/role/'weights/best.pt')]:
             model=YOLO(str(path))
             dev=collect(model,'dev')
+            # Pick the confidence on dev first. Validation only checks that choice.
             best=max([default,.08,.10,.15,.20,.25,.30,.35,.4],key=lambda th:score(dev,th)['clean'][key])
             val=collect(model,'val')
             result={'role':role,'weights':name,'threshold':best,'calibrated':score(val,best),'default':score(val,default)}

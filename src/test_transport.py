@@ -6,6 +6,7 @@ from udp_lab import Assembly, Link, Trial, batch, blocks, xor, DATA, PARITY, CHU
 from transport_report import ap
 
 
+# Test the packet rules using known bytes so a wrong repair is easy to spot.
 class ProtocolTests(unittest.TestCase):
     def setUp(self):
         self.data=bytes(range(251))*63

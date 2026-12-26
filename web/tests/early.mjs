@@ -20,6 +20,7 @@ export async function earlyStudy({page,main,data,routes,writer,labels,score}){
     })
     while(!window.tx) await m.pause(5)
   })
+  // Keep the original labels in Node so an early guess can be checked after the reply arrives.
   const save=writer('early')
   for(const rate of [.25,2]){
     for(let rep=0;rep<3;rep++){

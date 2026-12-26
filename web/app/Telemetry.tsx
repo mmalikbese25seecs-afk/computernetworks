@@ -1,5 +1,6 @@
 import {deadlineMs} from '../core/budget'
 
+// One record per method tried. budget is in KB, limit and bytes are in bytes, times are in ms.
 export type Sample={
   id:number,method:string,budget:number,limit:number,bytes:number,ackMs:number,scoutMs:number,encMs:number,decodeMs:number,
   detectMs:number,totalMs:number,failed:boolean,fallback:boolean,dropped:number,packets:number,
@@ -11,15 +12,18 @@ export type Sample={
 export function Telemetry({rows}:{rows:Sample[]}){
   const last=rows.at(-1)
   if(!last) return null
+  // A photo held by the scout never reached the link. Keep it out of the delivery rate.
   const attempts=rows.filter(r=>!r.held)
   const delivered=attempts.filter(r=>!r.failed)
   const sorted=delivered.map(r=>r.totalMs).sort((a,b)=>a-b)
+  // Sort finished replies, then take the first time that covers 95% of them.
   const p95=sorted[Math.ceil(sorted.length*.95)-1]
   const offered=attempts.reduce((n,r)=>n+r.appBytes,0)
   const onTime=delivered.filter(r=>r.totalMs<=deadlineMs)
   const ceiling=Math.max(deadlineMs*1.2,...rows.map(r=>r.totalMs))
   const rate=last.ackMs&&!last.dropped?(8*last.bytes/last.ackMs/1000).toFixed(2):'—'
   const y=(ms:number)=>110-100*ms/ceiling
+  // Export the same records shown in the chart. Empty fields mean a measurement was unavailable.
   function download(){
     const keys:(keyof Sample)[]=['id','method','reason','clock','budget','limit','bytes','appBytes','packets',
       'dropped','held','failed','auto','preview','earlyScan','fallback','reused','rate','delay','loss','route','rttMs','sent',

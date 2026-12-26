@@ -75,6 +75,7 @@ function addPanel(title,tag,cv,rows){
  return panel
 }
 
+// Count the header as well as both JPEGs. Highlighting a tile only changes this preview.
 function showAllocation(panel,bytes,header,canvas){
  const total=bytes.byteLength
  const metadata=new Uint8Array(bytes).indexOf(10)+1
@@ -141,6 +142,7 @@ async function loadFile(file,sample=false){
  if(!sample&&!/^image\/(jpeg|png|webp)$/i.test(file.type)){
    $('sourceNote').textContent='Choose a JPG, PNG or WebP photo.';return
  }
+ // A slow earlier upload must not replace a newer photo when it finally opens.
  const id=++loadId
  loading=true
  $('run').disabled=true
@@ -211,6 +213,7 @@ async function run(){
      await codec.encode(src,boxes,'ABR',cap,1,0,S.deep))
    summary(frames)
    $('out').classList.toggle('compare',frames.length===2)
+   // Link time in ms is the added delay plus the time needed to send all the bits.
    const eta=n=>Math.round(delay+8*n/(1000*rate))
    const longest=Math.max(...frames.map(f=>eta(f.bytes.byteLength)))
    progress(3,.5,'Simulating each method independently at '+rate+' Mbps…')
@@ -268,6 +271,7 @@ async function run(){
  }finally{window.removeEventListener('model-progress',update);block(false)}
 }
 
+// Only the saved study has labels. Keep its recall separate from the current photo.
 async function showStudy(){
  studyLoaded=true
  const root=$('study')

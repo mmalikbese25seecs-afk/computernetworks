@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 import path from 'node:path'
 
+// Each number is a link speed in Mbps. A changing profile uses the next speed on each send.
 export const profiles={
   excellent:[8], normal:[2], weak:[.5], critical:[.25],
   collapse:[4,4,4,4,.3,.3,.3,.3], recovery:[.3,.3,.3,.3,4,4,4,4],

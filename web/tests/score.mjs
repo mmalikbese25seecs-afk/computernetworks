@@ -9,6 +9,7 @@ export function score(labels,predictions){
       const iou=w*h/(a.w*a.h+b.w*b.h-w*h)
       if(iou>=limit){best=b;limit=iou}
     }
+    // A second box on the same swimmer is a false alarm.
     if(best) left.delete(best)
   }
   const tp=labels.length-left.size

@@ -17,6 +17,7 @@ st.set_page_config(
 )
 
 
+# Read an existing result. An empty table lets the page explain a missing file.
 @st.cache_data
 def read_csv(name: str) -> pd.DataFrame:
     path = RESULTS / name
@@ -25,10 +26,12 @@ def read_csv(name: str) -> pd.DataFrame:
     return pd.read_csv(path)
 
 
+# Turn a fraction like 0.75 into 75.0% for the screen.
 def pct(value: float) -> str:
     return f"{value:.1%}"
 
 
+# Show the saved plot and its caption together.
 def show_chart(path: str, caption: str) -> None:
     image_path = RESULTS / path
     if image_path.exists():

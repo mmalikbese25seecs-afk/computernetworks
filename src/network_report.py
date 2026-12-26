@@ -14,6 +14,7 @@ methods = ['Auto','ABR-fit','ROI-10','ROI-15','ROI-25','ROI-60']
 colors = ['#007e77','#bd5419','#465d99','#7a5087','#a87900','#657681']
 
 
+# Read the measured rows. Keep photo names as text and turn counts into numbers.
 def read(name):
     def value(s):
         if s in ('true','false'):
@@ -26,6 +27,7 @@ def read(name):
         return [{k:value(v) for k,v in row.items()} for row in csv.DictReader(f)]
 
 
+# Write a new table in the working folder, using the first row for headings.
 def write(name, rows):
     with (folder/(name+'.csv')).open('w',newline='',encoding='utf8') as f:
         w=csv.DictWriter(f,fieldnames=rows[0],lineterminator='\n')
@@ -33,6 +35,7 @@ def write(name, rows):
         w.writerows(rows)
 
 
+# Put rows with the same settings together before comparing them.
 def group(rows,*keys):
     groups=defaultdict(list)
     for row in rows:
@@ -40,14 +43,17 @@ def group(rows,*keys):
     return groups
 
 
+# Add one column across all photos in a group.
 def total(items,key):
     return sum(r[key] for r in items)
 
 
+# Leave an empty cell when there is no denominator.
 def ratio(n,d):
     return round(100*n/d,2) if d else None
 
 
+# Catch impossible box counts or a payload bigger than its cap.
 def check(rows):
     for r in rows:
         assert 0<r['bytes']<=1000*r['budget']
@@ -55,6 +61,7 @@ def check(rows):
         assert r['fn']>=r['small']-r['smallTP']>=0 and r['fp']>=0
 
 
+# Pool hits across photos so every labeled swimmer counts once.
 def detection(rows):
     tp=total(rows,'tp')
     n=tp+total(rows,'fn')
@@ -65,6 +72,7 @@ def detection(rows):
                 small=small,smallRecall=ratio(total(rows,'smallTP'),small))
 
 
+# Check matched bytes and trial pairs, then rebuild the four network tables.
 def summarise():
     codec=read('codec_frames')
     live=read('live_frames')
@@ -132,6 +140,7 @@ def summarise():
     return c,t,s,trace,codec
 
 
+# Draw timing, detection, budget and loss plots from the checked rows.
 def plot(c,t,s,trace,codec):
     import matplotlib
     matplotlib.use('Agg')

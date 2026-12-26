@@ -20,6 +20,7 @@ def milestone(ctx, ex):
         rows.append(dict(r, method='Fixed JPEG', quality=q, kbps=round(r['mean_kb_per_frame'] * 8 * 2)))
     pd.DataFrame(rows).to_csv(out / 'baseline_fixed_quality.csv', index=False)
 
+    # Feed both methods the same byte limits, in the same photo order.
     def compare(budgets, **setting):
         for method, label in [('ABR', 'ABR (baseline)'), ('ROI-v1', 'ROI (proposed)')]:
             r = ex.evaluate(ctx, ctx.encoder(method, budgets), budgets)
@@ -36,6 +37,7 @@ def milestone(ctx, ex):
     pd.DataFrame(sweep).to_csv(out / 'proposed_vs_abr_budget_sweep.csv', index=False)
 
 
+# Choose a step, check its inputs and write new results under the selected output folder.
 def main():
     steps = ['prepare', 'train', 'train-scout', 'clean', 'milestone', 'traces',
              'sweep', 'network', 'scout', 'ablation', 'figures', 'all']

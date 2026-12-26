@@ -90,6 +90,7 @@ try{
   await page.locator('#progressive').uncheck()
   await page.locator('#automatic').uncheck()
   console.log('PASS automatic cap, preview, live timing and CSV')
+  // Make a short video in memory so the video test needs no private files.
   const clip=await page.evaluate(async()=>{
     const canvas=document.createElement('canvas')
     const ctx=canvas.getContext('2d')

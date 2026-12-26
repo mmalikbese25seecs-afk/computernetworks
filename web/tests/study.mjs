@@ -101,6 +101,7 @@ try{
     await live({page,main,data,routes,writer,labels,score})
   }else{
     const save=writer('codec_frames')
+    // Every fourth pilot photo also gets a bright patch. Keep those copies separate from clean photos.
     const groups=[['pilot',data,main],['glare',data,main.filter((_,i)=>i%4===0)]]
     if(existsSync('../runs/extra/images/val')){
       const extra=photos('../runs/extra')

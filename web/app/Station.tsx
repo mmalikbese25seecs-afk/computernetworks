@@ -22,6 +22,7 @@ function sizeChange(bytes:number,reference:number) {
   return (change<.1?'<0.1':change.toFixed(1))+'% '+(bytes<reference?'smaller':'larger')
 }
 
+// A QR link opens Sender. A normal visit starts both stations in this tab.
 export default function Home(){
   const [mode,setMode] = useState<Mode>('local')
   const [join,setJoin] = useState('')
@@ -101,6 +102,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
     setNotes(prev=>[time+'  '+text,...prev].slice(0,60))
   }
   function fail(e:unknown){setError(explain(e));log(explain(e))}
+  // Keep two pictures only when they belong to the same comparison. An old result can mislead here.
   function show(r:Result){
     setResults(prev=>[r,...prev.filter(p=>r.header.comparison && p.header.comparison===r.header.comparison && p.header.method!==r.header.method)].slice(0,2))
     const line = '#'+r.header.id+' · '+r.header.method+' · '+r.boxes.length+' detected'+(r.boxes.length?' · '+percent(r.boxes[0].score):'')+' · '+kb(r.bytes)
@@ -206,6 +208,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
       setBusy('Scanning photo')
       setSummary('Scanning for swimmers…')
       if(mode==='local') setResults([])
+      // Plain JPEG can skip the scout if every photo is sent anyway.
       const needScout=settings.method!=='ABR'||settings.events
       if(!needScout) previous=undefined
       if(!previous) {
@@ -288,6 +291,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
     }
     setMovie('')
     try {
+      // Start the clock before decoding the chosen file. A resend can reuse the loaded image.
       const captured=performance.now()
       const bitmap=await createImageBitmap(f)
       const photo=snapshot(bitmap)
@@ -316,6 +320,7 @@ function Station({mode,join,connect}:{mode:Mode,join:string,connect:(code:string
     await choose(sample)
   }
 
+  // Wait for one reply before taking the next video frame. Slow links skip frames instead of building a queue.
   async function stream(){
     const player=video.current
     if(!player) return

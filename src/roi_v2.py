@@ -43,6 +43,7 @@ def tile_list(shape, boxes, tile, margin):
 def encode_tiles(img, tiles, tile, q):
     """Pack the ROI tiles into one small image and JPEG it. Returns (bytes, decoded tiles)."""
     H, W = img.shape[:2]
+    # Repeat edge pixels to finish the last tile. Crop them off when pasting.
     pad = cv2.copyMakeBorder(img, 0, (-H) % tile, 0, (-W) % tile, cv2.BORDER_REPLICATE)
     cols = int(np.ceil(np.sqrt(len(tiles))))
     rows = int(np.ceil(len(tiles) / cols))
@@ -94,6 +95,7 @@ def roi2_encoder(model, victim_ids, budgets, scout_conf=0.10, imgsz=960, cache=N
         if i not in cache:
             cache[i] = metrics.detect(model, img, scout_conf, imgsz, victim_ids)
         H, W = img.shape[:2]
+        # One bit per tile says whether it was picked. Round up to whole bytes.
         side = int(np.ceil(np.ceil(H / tile) * np.ceil(W / tile) / 8))
         for mf, scale, q_lo, q_hi in LADDER:
             tiles = tile_list(img.shape, cache[i], tile, margin * mf)
@@ -103,6 +105,7 @@ def roi2_encoder(model, victim_ids, budgets, scout_conf=0.10, imgsz=960, cache=N
             if n_bg + side >= budgets[i]:
                 continue
             n_roi, data = encode_tiles(img, tiles, tile, q_hi)
+            # A second copy protects detail but also uses part of the same cap.
             total = n_bg + copies * n_roi + side
             if total <= budgets[i]:
                 info = {'q_lo': q_lo, 'q_hi': q_hi, 'scale': scale, 'bg': (bg, n_bg + side),

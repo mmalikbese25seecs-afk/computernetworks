@@ -9,6 +9,8 @@ import ts from 'typescript'
 
 const split=process.env.SPLIT||'val'
 assert.ok(['dev','val'].includes(split))
+// The control changes only the tile margin. The proposal run also tests
+// matched JPEG, plain ABR and ROI-v2 on exactly the same input list.
 const control=process.env.CONTROL==='1'
 const proposal=process.env.PROPOSAL==='1'
 const budgets=(process.env.BUDGETS||(proposal||control?'10,15,25':'10,25,60')).split(',').map(Number)
@@ -87,6 +89,8 @@ try{
       return {width,height,results}
     },{index,budgets,deep,methods})
     routes.delete('/photo/'+index)
+    // Labels store fractions. Convert to pixels before checking overlap.
+    // A small swimmer spans at most 3.5% of the longest image side.
     const labels=readFileSync(path.join(data,'labels',split,name.replace(/\.jpg$/,'.txt')),'utf8')
       .split(/\r?\n/).filter(s=>s.trim()).map(s=>s.trim().split(/\s+/).map(Number))
       .filter(([cls])=>cls===0).map(([,x,y,w,h])=>({x:(x-w/2)*width,y:(y-h/2)*height,w:w*width,h:h*height,
@@ -98,6 +102,8 @@ try{
   }
 }finally{await browser.close();server.close()}
 
+// Add all the hits and misses first. Averaging per photo would give a
+// crowded scene the same weight as a photo with a single swimmer.
 const summary=[]
 for(const {method,budget} of rows.slice(0,2+methods.length*budgets.length)){
   const group=rows.filter(r=>r.method===method&&r.budget===budget)

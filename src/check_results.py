@@ -9,21 +9,25 @@ from pathlib import Path
 results = Path(__file__).resolve().parents[1] / 'results'
 
 
+# Keep the header names so each check can use the right column.
 def read(path):
     with path.open(encoding='utf8', newline='') as f:
         return list(csv.DictReader(f))
 
 
+# Stop at the first bad row and show what went wrong.
 def check(condition, message):
     if not condition:
         raise ValueError(message)
 
 
+# Allow half a unit in the last printed decimal place for rounding.
 def compare(row, key, expected, digits=0):
     if not math.isclose(float(row[key]), expected, abs_tol=0.500001 * 10**-digits if digits else 0):
         raise ValueError(f"{row['method']} {row.get('budget', '')} {key} = {row[key]}, expected {expected}")
 
 
+# Rebuild the totals from the per-photo rows and check each method and cap.
 def browser(folder, study, methods):
     name = study + '_val_fast'
     frames = defaultdict(dict)
@@ -85,6 +89,7 @@ def browser(folder, study, methods):
     return {k: v for k, v in frames.items() if k[0] in ('Clean', 'Scout', 'ROI-v3')}
 
 
+# Check the mean and 95% interval from the ten link seeds per method.
 def traces():
     rows = read(results / 's3_traces.csv')
     summary = read(results / 's3_summary.csv')

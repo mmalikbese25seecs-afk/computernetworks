@@ -12,6 +12,7 @@ import numpy as np
 import yaml
 
 
+# Accept a YAML list or a map of class IDs to names.
 def load_names(data_yaml):
     d = yaml.safe_load(open(data_yaml))
     n = d['names']
@@ -66,11 +67,13 @@ def match_boxes(gt, pred, iou_thr=0.5):
             if v >= best_iou:
                 best, best_iou = gi, v
         if best >= 0:
+            # Only the first matching guess gets credit for this swimmer.
             used.add(best)
             tp += 1
     return tp, len(gt) - tp, len(pred) - tp
 
 
+# Recall counts hits out of all labels. Precision counts hits out of all guesses.
 def summarize(tp, fn, fp):
     rec = tp / (tp + fn) if (tp + fn) else 0.0
     prec = tp / (tp + fp) if (tp + fp) else 0.0
