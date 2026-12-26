@@ -11,6 +11,8 @@ SeaLink runs a small detector on the sender to pick areas worth keeping. It send
 background, a second JPEG containing the selected squares and a list of where they go. All three
 share one byte limit. The receiver puts the picture back together and looks for swimmers on its own.
 
+[Follow one photo through the code](CODE_GUIDE.md) to see how SeaLink selects tiles, counts bytes, repairs missing packets and scores a detection.
+
 ## First visit
 
 Open [SeaLink](https://sealink-maritime-live.vercel.app/) in a recent desktop Edge or Chrome browser. The three experiments share a sample photo. No account, camera, dataset or second device is required. **Pipeline** is an illustrated walkthrough. For measurements, start with **Try the sample**.
