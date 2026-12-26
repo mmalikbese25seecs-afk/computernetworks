@@ -18,6 +18,7 @@ export function canvas(w:number,h:number) {
   return c
 }
 
+// Keep the original shape. The long side stops at 1920 px to limit memory use.
 export function snapshot(image:ImageBitmap | HTMLVideoElement) {
   const w = image instanceof HTMLVideoElement ? image.videoWidth : image.width
   const h = image instanceof HTMLVideoElement ? image.videoHeight : image.height
@@ -41,6 +42,8 @@ function regions(photo:HTMLCanvasElement, boxes:Box[], padding:number, priority:
   for (const {x,y,w,h,score} of boxes) {
     // Proposal section 2, alpha = 0.5. Protect the complete box and spend
     // extra context pixels on smaller and less certain candidates first.
+    // At score 0.60 and half the largest area, the weight is 0.45.
+    // With 40 px of padding this adds 18 px before rounding to the tile grid.
     const weight=.5*(1-score)+.5*(1-w*h/maxArea)
     const margin=priority ? Math.round(padding*weight) : padding
     const right = Math.min(photo.width-1, x+w+margin)
@@ -57,6 +60,7 @@ function copyTiles(photo:HTMLCanvasElement, mosaic:HTMLCanvasElement | ImageBitm
   const columns = Math.ceil(photo.width/tile), across = Math.ceil(Math.sqrt(ids.length))
   const ctx = (unpack ? photo : mosaic as HTMLCanvasElement).getContext('2d')!
   ids.forEach((id,i)=>{
+    // x,y locate the square in the photo. u,v locate it in the packed JPEG.
     const x=id%columns*tile, y=Math.floor(id/columns)*tile
     const u=i%across*tile, v=Math.floor(i/across)*tile
     if (unpack) ctx.drawImage(mosaic,u,v,tile,tile,x,y,tile,tile)
@@ -86,6 +90,7 @@ export async function uniformFit(photo:HTMLCanvasElement, budget:number, id:numb
     if (base!==photo) base.getContext('2d')!.drawImage(photo,0,0,base.width,base.height)
     let lo=scale===.0625?1:12, hi=95, best:Frame|undefined
     while(lo<=hi){
+      // Check the lowest quality first. If it fits, search for the highest one that still fits.
       const quality:number=best?Math.floor((lo+hi)/2):lo
       const background=await jpeg(base,quality)
       const header:Header={id,comparison,deep,method:'ABR',width,height,budget,
@@ -119,6 +124,7 @@ export async function encode(photo:HTMLCanvasElement, boxes:Box[], method:Method
       const ctx=base.getContext('2d')!
       ctx.drawImage(photo,0,0,base.width,base.height)
       const cols=Math.ceil(width/tile)
+      // Cover the detail squares in the background. Their pixels are already in the other JPEG.
       ctx.fillStyle='#54777c'
       for(const index of tiles) {
         ctx.fillRect(index%cols*tile*scale,Math.floor(index/cols)*tile*scale,tile*scale,tile*scale)
@@ -142,6 +148,7 @@ export async function encode(photo:HTMLCanvasElement, boxes:Box[], method:Method
 
 // Rebuild purely from transmitted bytes. The original image and boxes stay at the sender.
 export async function decode(bytes:ArrayBuffer) {
+  // The first newline ends the header. Its byte count tells where the second JPEG starts.
   const split = new Uint8Array(bytes).indexOf(10)
   if (split<0 || split>8192) throw Error('Invalid frame header')
   const header:Header = JSON.parse(new TextDecoder().decode(bytes.slice(0,split)))
